@@ -1,2 +1,87 @@
-# galatama-godot
-GALATAMA — Godot 4.8 fishing prototype and automatic web preview
+# GALATAMA — Tirta Desa
+
+**Prototipe Godot v0.0.2 • Fight & float realism**  
+Checkpoint: 31 Desember 2026. Proyek mandiri, terpisah dari Desa Emmaus dan demo web GALATAMA.
+
+Satu lapak, satu kolam latihan, satu joran, satu umpan dan satu spesies nila dengan empat pola individu. Tujuannya menguji rasa memancing: membaca kambangan, mengendalikan tekanan saat ikan melawan, dan membawa ikan ke serok. Tidak membutuhkan addon atau internet.
+
+## Buka di Godot
+
+1. Simpan v0.0.1 sebagai cadangan. Ekstrak ZIP versi baru ke folder **berbeda**.
+2. Buka **Godot 4.8 Standard**, ke Project Manager.
+3. Klik Import, pilih `project.godot` dalam folder `galatama-godot-v0.0.2`, lalu Import & Edit.
+4. Tunggu impor aset selesai, tekan F5.
+
+Ini source project untuk editor Godot. Belum ada APK atau EXE siap install dan belum dipasang pada GitHub Pages.
+
+## Cara main
+
+| Tahap | Laptop | HP landscape (input telah diprogram) |
+|---|---|---|
+| Pilih spot | Klik/geser air, WASD/panah | Ketuk atau geser langsung pada air, joystick kiri juga bisa |
+| Lempar | Tahan Spasi sampai tenaga sesuai, lalu lepas | Tarik tombol AYUN ke belakang/bawah, ayun ke atas dan lepas. Menahan lalu melepas juga bisa |
+| Baca kambangan | Perhatikan pembesar kiri atas | Perhatikan pembesar kiri atas |
+| Sentak | Tekan Spasi sekali ketika tarikan menetap | Ketuk tombol SENTAK. Input diterima langsung saat ditekan |
+| Lawan ikan | Tahan/lepas Spasi untuk menggulung, WASD/panah untuk arah dan angkat-turunkan joran | Joystick kiri mengendalikan joran, putar reel searah jarum jam dengan jari kanan. Lepas untuk menghentikan |
+| Drag | Q mengurangi, F menambah; Normal bawaan | Tombol −/+ di panel DRAG, sebelum lempar atau saat fight |
+| Serok | E saat ikan dekat dan tanda SEROK aktif | Ketuk SEROK |
+| Coba lagi | Spasi setelah hasil atau R | MANCING LAGI |
+| Bantuan | H | BANTUAN ON/OFF |
+| Jeda | Esc | Ikon jeda |
+| Catatan sesi | Klik CATATAN di header saat siap | Ketuk CATATAN saat siap |
+| Efek suara | Klik SUARA ON/OFF | Ketuk SUARA ON/OFF |
+
+### Teknik yang perlu dipelajari
+
+- Coba spot tengah, tepi, atau sisi kiri lebih teduh. Bidikan dan tenaga menentukan titik jatuh; percikan berlebihan dapat membuat ikan lebih lama mendekat.
+- Kambangan tersendal sebentar belum tentu dimakan. Tunggu tarikan yang menetap atau geser ke samping. Saat tanda SENTAK menyala (bantuan ON), tekan langsung. Waktu respons awal 4,5–5 detik bergantung pola ikan; ini nilai tuning game, bukan aturan pasti di dunia nyata.
+- Setelah terkait, ikan mungkin lari menjauh, menyamping, menyelam, mendekat atau beristirahat. Berat tidak dapat ditebak pasti dari float.
+- Ketika drag melepas senar, **lepas reel**. Spool melepas senar, joran melengkung, dan klik drag berbunyi. Putar reel lagi saat tarikan turun. Bila senar kendur, ambil kelonggaran segera.
+- Tekan W/joystick ke atas untuk mengangkat joran, S/joystick ke bawah untuk menurunkannya; gulung terutama saat menurunkan secara terkendali. A/D mengubah arah tekanan.
+- Jangan terus menggulung melawan drag. Model keausan senar akan menambah risiko putus. Mode bantuan memperlihatkan tekanan dan kondisi senar.
+- Jika ikan sudah lelah, berada dekat serok dan bergerak terkendali, tekan SEROK. Berat ditampilkan setelah pendaratan.
+
+## Perubahan dari v0.0.1
+
+- Cue tarikan menetap dan validasi sentak menggunakan keadaan simulasi yang sama. Tidak ada jeda tersembunyi 0,28 detik dan klik/tap tidak menunggu pelepasan jari.
+- Empat profil individu: pencicip, penarik pelan, pelari samping, penyembur kuat. Pemilihan profil dengan kantong acak agar satu jenis variasi tidak terus mendominasi.
+- Berat, tenaga ikan, stamina, perilaku dan inersia dipisahkan. Lari ikan berubah dengan waktu, arah dan kondisi; lawan nyata dalam simulasi gaya.
+- Drag otomatis Normal serta setelan Longgar/Ketat, spool membayar senar, reel/drag berinteraksi dengan tegangan, keausan dan kelonggaran.
+- Lengkung joran dan senar merespons arah serta beban. Lemparan melengkung, air punya drift, fish wake, dan transparansi terbatas.
+- Animasi ikan 3D dari kaitan sampai serok. Kamera inset mengikuti fokus kambangan lalu jejak, dan pada hasil memotret sisi ikan yang sama.
+- Hasil berisi nila, berat, profil, spot, waktu fight, rekor, sasaran latihan dan saran. Catatan menyimpan hingga 12 tangkapan terbaru selama sesi aktif.
+- Efek mekanis asli berupa splash, sentak dan klik reel/drag dibuat prosedural; tidak ada musik.
+
+## Batas dan verifikasi
+
+- Godot headless memuat scene dan satu alur terintegrasi dengan sentuh bidik, casting, sentak langsung, fight, serok, hasil dan catatan berjalan.
+- Kalibrasi 32 seed untuk pengendali otomatis yang membaca drag/tegangan setiap 0,4 detik menghasilkan 32 pendaratan; pembanding reel terus menghasilkan 4 pendaratan pada 32 seed yang sama. Durasi fight sukses pengendali responsif rata-rata sekitar 24 detik. Ini simulasi input, bukan uji orang nyata atau bukti final fun/balancing.
+- **Belum diuji pada layar GPU/laptop dan HP nyata**. Kejelasan model 3D, shader transparan, kamera hasil, kenyamanan dua jempol, suara dan FPS perlu playtest.
+- Panorama kolam adalah gambar asli proyek. Geometri alat, air, ikan, serok dibuat 3D. Model ikan bertekstur dengan deformasi sederhana, belum rig animasi sirip/tangan lengkap.
+- Senar menggunakan pegas/redaman dan kurva pendekatan; keausan adalah model gameplay hasil tuning, bukan simulasi material atau ukuran gaya yang terkalibrasi pada joran nyata. Model kambangan masih penyederhanaan. Serok berbantuan belum memakai validasi volume jaring manual.
+- Catatan hanya hidup selama sesi, belum persist ke disk. Belum ada banyak kolam, joran/umpan berbeda, ekonomi, multiplayer, akun, lomba atau sistem level.
+- `docs/REFERENSI_VISUAL.png` ialah mockup target, bukan tangkapan layar build.
+
+## Struktur
+
+- `project.godot`, `scenes/training.tscn` — proyek.
+- `scripts/fishing_sim.gd` — sumber kebenaran gameplay, 60 Hz.
+- `scripts/fish_profiles.gd` — data empat profil individu.
+- `scripts/training.gd` — scene, kamera, alat, input, kurva, efek suara.
+- `scripts/fishing_hud.gd` — tampilan, bantuan, hasil dan catatan.
+- `scripts/fish_model.gd`, `shaders/` — mesh dan shader asli.
+- `assets/` — gambar konsep asli serta font dengan lisensi.
+- `docs/GALATAMA_FISHING_MECHANICS_SPEC.md` — snapshot **rancangan v0.4-draft**, tidak otomatis semuanya sudah dibuat.
+- `docs/IMPLEMENTATION_v0.0.2.md` — catatan implementasi, parameter dan fokus uji.
+
+
+## Live preview Web
+
+Repository ini menggunakan Godot 4.8 stable dan preset Web tanpa multithreading, dengan renderer Compatibility yang sudah ada. Push ke main memicu workflow Godot Web Preview. Build di runner GitHub Actions memakai export template resmi dan hanya hasil export yang disajikan oleh Pages.
+
+- Target preview: https://kalaposadmin-oss.github.io/galatama-godot/
+- Status build: https://github.com/kalaposadmin-oss/galatama-godot/actions
+- Pengaturan Pages: Source = GitHub Actions.
+- Demo Three.js sebelumnya tetap berada di repository galatama, tidak disentuh.
+
+Untuk export Web manual: install export templates Godot 4.8 yang sesuai, buka Project > Export > Web, lalu export ke export/index.html. Sajikan menggunakan server HTTP/HTTPS, bukan membuka file langsung. Export Web memerlukan browser dengan WebGL 2 dan WebAssembly.
