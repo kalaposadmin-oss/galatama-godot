@@ -1,0 +1,75 @@
+name: Godot Web Preview
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: galatama-pages
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8-stable"
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot and Web template
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-web-linux-4.8-stable-v1
+      - name: Install official Godot editor and templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/4.8.stable"
+          editor="Godot_v${GODOT_VERSION}_linux.x86_64"
+          curl --fail --location --retry 3 "$release/$editor.zip" -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP/editor"
+          install -m 755 "$RUNNER_TEMP/editor/$editor" "$HOME/.local/bin/godot"
+          curl --fail --location --retry 3 "$release/Godot_v${GODOT_VERSION}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -j -o "$RUNNER_TEMP/templates.tpz" 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+      - name: Import and export (single-thread Web)
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/.local/bin/godot"
+          "$GODOT" --version
+          "$GODOT" --headless --path . --editor --import --quit
+          mkdir -p export
+          "$GODOT" --headless --path . --export-release Web "$GITHUB_WORKSPACE/export/index.html"
+          test -s export/index.html
+          test -s export/index.wasm
+          test -s export/index.pck
+          test -s export/index.js
+          touch export/.nojekyll
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: export
+  deploy:
+    needs: export
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
