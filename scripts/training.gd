@@ -15,6 +15,8 @@ var quality_elapsed := 0.0
 var quality_frames := 0
 var visual_hz := 30.0
 var last_visual_phase := ""
+var curve_indices: Dictionary = {}
+var curve_circle: Dictionary = {}
 var hud: Control
 var pond_mat: ShaderMaterial
 var rod: MeshInstance3D
@@ -129,37 +131,24 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		warmup_active = true
 		call_deferred("warmup_first_fight")
-	print("GALATAMA v0.0.6: training scene ready")
+	print("GALATAMA v0.0.7: training scene ready")
 
 func warmup_first_fight() -> void:
-	# Render real fight assets in a tiny offscreen viewport before the first strike.
-	var warm := SubViewport.new()
-	warm.size = Vector2i(64,64)
-	warm.own_world_3d = true
-	warm.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(warm)
-	var light := DirectionalLight3D.new()
-	warm.add_child(light)
-	var cam := Camera3D.new()
-	warm.add_child(cam)
-	cam.position = Vector3(0,1.0,2.0)
-	cam.look_at(Vector3.ZERO)
-	cam.current = true
-	var preview = Fish.new()
-	warm.add_child(preview)
-	preview.pose_at(Vector3.ZERO,Vector3.FORWARD,0.0,0.8,1.0)
-	warm.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# Prime the actual fish, material and both real cameras, not a disposable copy.
+	# The opaque pond floor at y=-1.88 hides the fish throughout this single frame.
+	var hidden_pos := Vector3(0,-2.25,-7.0)
+	fish_obj.pose_at(hidden_pos,Vector3.FORWARD,0.0,0.8,1.0)
+	fish_obj.show()
+	zoom_camera.position=camera.position
+	zoom_camera.look_at(hidden_pos,Vector3.UP)
+	zoom_camera.fov=12.0
+	zoom_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	await get_tree().process_frame
-	preview.pose_at(Vector3.ZERO,Vector3.FORWARD,0.1,0.8,1.0)
-	warm.render_target_update_mode = SubViewport.UPDATE_ONCE
-	await RenderingServer.frame_post_draw
-	warm.queue_free()
-	# Prime the actual inset while its HUD is not yet visible.
-	zoom_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	await RenderingServer.frame_post_draw
+	fish_obj.hide()
+	zoom_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	warmup_active = false
-	print("GALATAMA: first fight warmup complete")
+	update_visuals(0.0)
+	print("GALATAMA: real fight assets warmed")
 
 func build_world() -> void:
 	var env:=WorldEnvironment.new()
@@ -301,10 +290,44 @@ func build_zoom() -> void:
 	zoom_camera.position=camera.position
 
 # Parallel transport is approximated with a stable up reference for slender tubes.
+func tube_indices(count: int, sides: int) -> PackedInt32Array:
+	var key := Vector2i(count,sides)
+	if not curve_indices.has(key):
+		var indices := PackedInt32Array()
+		indices.resize((count-1)*sides*6)
+		var k := 0
+		for i in range(count-1):
+			for j in range(sides):
+				var a := i*sides+j
+				var b := i*sides+(j+1)%sides
+				var c := a+sides
+				var d := b+sides
+				indices[k]=a
+				indices[k+1]=c
+				indices[k+2]=b
+				indices[k+3]=b
+				indices[k+4]=c
+				indices[k+5]=d
+				k+=6
+		curve_indices[key]=indices
+	return curve_indices[key]
+
+func tube_circle(sides: int) -> PackedVector2Array:
+	if not curve_circle.has(sides):
+		var circle := PackedVector2Array()
+		circle.resize(sides)
+		for j in range(sides):
+			var angle := TAU*j/sides
+			circle[j]=Vector2(cos(angle),sin(angle))
+		curve_circle[sides]=circle
+	return curve_circle[sides]
+
 func curve_mesh(points: Array[Vector3], first: float, last: float, sides: int=6) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
+	verts.resize(points.size()*sides)
+	normals.resize(points.size()*sides)
+	var circle := tube_circle(sides)
 	for i in range(points.size()):
 		var dir: Vector3
 		if i==0:
@@ -322,22 +345,15 @@ func curve_mesh(points: Array[Vector3], first: float, last: float, sides: int=6)
 		var v:=dir.cross(u).normalized()
 		var radius:=lerpf(first,last,i/float(points.size()-1))
 		for j in range(sides):
-			var a:=TAU*j/sides
-			var normal := u*cos(a)+v*sin(a)
-			verts.append(points[i]+normal*radius)
-			normals.append(normal)
-	for i in range(points.size()-1):
-		for j in range(sides):
-			var a:=i*sides+j
-			var b:=i*sides+(j+1)%sides
-			var c:=a+sides
-			var d:=b+sides
-			indices.append_array(PackedInt32Array([a,c,b,b,c,d]))
+			var normal := u*circle[j].x+v*circle[j].y
+			var index := i*sides+j
+			verts[index]=points[i]+normal*radius
+			normals[index]=normal
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_INDEX] = tube_indices(points.size(),sides)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
@@ -424,7 +440,12 @@ func update_visuals(dt: float) -> void:
 	var zoom_active: bool = zoom_on or trophy
 	if zoom_active:
 		zoom_refresh_timer-=dt
-		if sim.phase!=last_visual_phase or zoom_refresh_timer<=0.0:
+		if mobile_web and sim.phase=="fight" and last_visual_phase!="fight":
+			# Main view and HUD react immediately; retain the last float image
+			# for one visual tick to avoid rendering both cameras on the strike.
+			zoom_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+			zoom_refresh_timer=0.0
+		elif sim.phase!=last_visual_phase or zoom_refresh_timer<=0.0:
 			zoom_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 			zoom_refresh_timer= (0.033 if sim.phase in ["bite","taste"] else 0.067) if mobile_web else 0.033
 		else:
@@ -470,7 +491,7 @@ func update_visuals(dt: float) -> void:
 	hud.queue_redraw()
 
 func _physics_process(dt: float) -> void:
-	if paused or book_open:
+	if warmup_active or paused or book_open:
 		return
 	var key_x:=float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 	var key_y:=float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
@@ -675,6 +696,8 @@ func pointer_up(id: int,p: Vector2) -> void:
 		touch_reel=0
 
 func _input(event: InputEvent) -> void:
+	if warmup_active:
+		return
 	if event is InputEventScreenTouch:
 		if event.canceled:
 			clear_input()
