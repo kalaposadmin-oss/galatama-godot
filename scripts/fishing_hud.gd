@@ -283,8 +283,11 @@ func _draw() -> void:
 		book_card(sim)
 	if game.paused:
 		draw_rect(Rect2(0,0,1280,720),Color(.02,.05,.04,.62))
-		panel(Rect2(400,247,480,210),DARK,Color(.88,.94,.82,.26),20)
-		center("DIJEDA",640,310,28,WHITE,true)
-		center("Ketuk Lanjut atau tekan ESC.",640,347,16,MUTED)
-		panel(Rect2(514,374,252,48),GOLD,GOLD,11)
-		center("LANJUT",640,405,16,Color(.08,.13,.09),true)
+		panel(Rect2(400,222,480,270),DARK,Color(.88,.94,.82,.26),20)
+		center("DIJEDA",640,278,28,WHITE,true)
+		center("Pilih getar, lalu lanjutkan.",640,311,16,MUTED)
+		panel(Rect2(514,332,252,44),Color(.10,.17,.14),Color(.88,.94,.82,.24),11)
+		center("GETAR  "+("ON" if game.haptics_enabled else "OFF"),640,360,15,WHITE,true)
+		panel(Rect2(514,397,252,48),GOLD,GOLD,11)
+		center("LANJUT",640,428,16,Color(.08,.13,.09),true)
+
