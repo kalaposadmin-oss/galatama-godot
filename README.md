@@ -91,3 +91,11 @@ Untuk export Web manual: install export templates Godot 4.8 yang sesuai, buka Pr
 Versi ini mengurangi beban visual pada HP dengan GPU terbatas sambil menjaga loop memancing dan tampilan utama: simulasi tetap 60 Hz, sedangkan mesh joran/senar dan HUD diperbarui sekali per frame render. SubViewport untuk kamera kambangan/ikan memakai resolusi 320×180 tanpa MSAA dan hanya dirender saat diperlukan dengan target sekitar 12 Hz. Mesh senar memakai lebih sedikit segmen, shader air menghitung gelombang lebih ringan, dan MSAA scene utama dimatikan. Konfigurasi ETC2 untuk ekspor Web tetap dipertahankan. PWA aktif agar browser dapat menyimpan build setelah muatan pertama dan membuka build yang pernah dimuat ketika offline.
 
 PWA tidak mengurangi waktu unduhan kunjungan pertama; cache membantu kunjungan berikutnya setelah build selesai dimuat. Perubahan grafis menurunkan kerja per frame secara struktural, tetapi belum membuktikan angka FPS di semua HP. Tidak ada perangkat Android fisik dalam lingkungan build ini; uji FPS, suhu, dan jeda sentak tetap perlu dilakukan pada beberapa perangkat nyata.
+
+
+## Catatan checkpoint v0.0.7
+
+- Optimasi sentakan, warmup model ikan, render kamera inset, dan geometri joran/senar dicatat di [docs/PERFORMANCE_v0.0.3.md](docs/PERFORMANCE_v0.0.3.md).
+- Setelan Godot, kontrol dan batas perubahan v0.0.7 dijaga di dokumen performa yang sama.
+- Live preview: https://kalaposadmin-oss.github.io/galatama-godot/ (GitHub Pages otomatis setelah push ke main).
+- Workflow export dan deploy yang berhasil diverifikasi untuk checkpoint v0.0.7.
