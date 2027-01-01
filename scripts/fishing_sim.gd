@@ -217,7 +217,9 @@ func cast(strength: float) -> void:
 	taste_centers.clear()
 	for i in range(int(profile.nips)):
 		taste_centers.append(taste_time*(float(i)+rng.randf_range(.22,.68))/float(profile.nips))
-	bite_time = float(profile.bite)
+	var windows := [Vector2(1.35,2.15), Vector2(1.9,2.8), Vector2(1.1,1.8), Vector2(.85,1.45)]
+	var window: Vector2 = windows[profile_id]
+	bite_time = rng.randf_range(window.x,window.y)
 	bite_side = -1.0 if rng.randf()<.5 else 1.0
 	fish = target_landing + Vector3(rng.randf_range(-1.6,1.6), -0.77, rng.randf_range(-1.9,-1.0))
 	fish_velocity = Vector3.ZERO
@@ -236,7 +238,7 @@ func can_strike() -> bool:
 func strike() -> void:
 	if can_strike():
 		# Cue and acceptance share the exact same state. No hidden startup delay.
-		hook_quality = clampf(0.98 - maxf(0.0,elapsed-1.2) * .13, 0.48, 0.98)
+		hook_quality = lerpf(.98,.48,smoothstep(.35,.98,elapsed / maxf(bite_time,.1)))
 		fish = hook
 		fish_velocity = Vector3(.65*bite_side,-.12,-.5)
 		fish_heading = fish_velocity.normalized()
@@ -411,8 +413,8 @@ func update_wait(dt: float) -> void:
 			set_phase("taste")
 	elif phase=="taste":
 		for i in range(taste_centers.size()):
-			var nip := exp(-pow((elapsed-taste_centers[i])/.10,2))
-			dip += nip*(.036+.018*i)
+			var nip := exp(-pow((elapsed-taste_centers[i])/.085,2))
+			dip += nip*minf(.065,.026+.012*i)
 			drift.x += bite_side*nip*.045
 		tension=lerpf(tension,dip*13,minf(dt*21,1.0))
 		move_fish(hook+Vector3(.05,-.02,-.04),.30,dt)
