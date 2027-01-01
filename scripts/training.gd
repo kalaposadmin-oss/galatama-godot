@@ -10,6 +10,7 @@ var zoom_view: SubViewport
 var zoom_refresh_timer := 0.0
 var visual_elapsed := 0.0
 var mobile_web := false
+var warmup_active := false
 var quality_elapsed := 0.0
 var quality_frames := 0
 var visual_hz := 30.0
@@ -125,7 +126,40 @@ func _ready() -> void:
 	hud.zoom_texture=zoom_view.get_texture()
 	hud.queue_redraw()
 	update_visuals(0.0)
-	print("GALATAMA v0.0.5: training scene ready")
+	if OS.has_feature("web"):
+		warmup_active = true
+		call_deferred("warmup_first_fight")
+	print("GALATAMA v0.0.6: training scene ready")
+
+func warmup_first_fight() -> void:
+	# Render real fight assets in a tiny offscreen viewport before the first strike.
+	var warm := SubViewport.new()
+	warm.size = Vector2i(64,64)
+	warm.own_world_3d = true
+	warm.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(warm)
+	var light := DirectionalLight3D.new()
+	warm.add_child(light)
+	var cam := Camera3D.new()
+	warm.add_child(cam)
+	cam.position = Vector3(0,1.0,2.0)
+	cam.look_at(Vector3.ZERO)
+	cam.current = true
+	var preview = Fish.new()
+	warm.add_child(preview)
+	preview.pose_at(Vector3.ZERO,Vector3.FORWARD,0.0,0.8,1.0)
+	warm.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	preview.pose_at(Vector3.ZERO,Vector3.FORWARD,0.1,0.8,1.0)
+	warm.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	warm.queue_free()
+	# Prime the actual inset while its HUD is not yet visible.
+	zoom_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	warmup_active = false
+	print("GALATAMA: first fight warmup complete")
 
 func build_world() -> void:
 	var env:=WorldEnvironment.new()
@@ -465,7 +499,7 @@ func _physics_process(dt: float) -> void:
 		last_phase=sim.phase
 
 func _process(dt: float) -> void:
-	if paused or book_open:
+	if warmup_active or paused or book_open:
 		return
 	# Keep visual mesh generation to one pass per rendered frame; the simulation
 	# remains at 60 Hz and can catch up without rebuilding meshes repeatedly.
