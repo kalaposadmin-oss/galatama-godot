@@ -1,64 +1,73 @@
-# GALATAMA Asset Pack — Tahap 1: Peralatan Pancing
+# GALATAMA Asset Pack — Batch 1: Fishing Equipment
 
-**Status:** Implementasi awal aset prosedural dibuat di branch kerja; perlu dibuka dan diperiksa di Godot Editor sebelum dinyatakan lulus visual.
-**Engine:** Godot 4.8, GL Compatibility
-**Metode:** Native Godot GDScript + primitive/procedural meshes. Blender tidak digunakan.
+**Status:** First cohesive procedural asset batch implemented; visual/runtime acceptance still pending Godot Editor and browser/device inspection.  
+**Engine:** Godot 4.8, GL Compatibility  
+**Asset pipeline:** Native GDScript, Godot primitive/procedural meshes and StandardMaterial3D. No Blender or external DCC model files.
 
 ## Master style
 
-Aset mengikuti bahasa visual demo GALATAMA yang sudah ada:
-- Palet karbon gelap kehijauan, grip hitam, logam gunmetal, aksen emas redup.
-- Pencahayaan hangat, ambient hijau, dan tone mapping filmic.
-- Material realistis yang konsisten dengan joran, reel, kambangan, dan serok yang sudah dirakit dalam `scripts/training.gd`.
-- Tidak mengganti master style demo.
+Use the existing GALATAMA demo as the only art-direction reference:
+- Natural dark-green environment palette.
+- Dark carbon/green rod finish, dark EVA grip, gunmetal hardware and restrained warm-metal accents.
+- Warm key light, muted green fill and filmic tonemapping.
+- Keep the existing demo environment and gameplay unchanged.
 
-## Isi tahap 1
+## Batch 1 deliverables
 
-| Aset | Implementasi |
-|---|---|
-| Joran | Blank meruncing, grip EVA, foregrip, reel seat, ferrule/trim, kaki dan ring guide bertingkat |
-| Reel spinning | Body, stem, spool, lips, line wraps, bail wire, rotor arms, drag knob dan crank handle |
-| Senar | Jalur dari tip ke rig, leader terpisah, material tipis |
-| Kail | Eye, shank, bend, point dan barb dibuat sebagai geometri terpisah |
-| Kambangan | Antena, band warna, badan dan batang bawah |
-| Pemberat | Split-shot/inline weight sebagai objek terpisah |
-| Umpan | Pellet/dough bait yang dapat diganti |
-| Serok | Rangka, gagang, dan mesh bag konis |
- 
-## File
+### Main tackle set
+- Rod blank with progressive taper, EVA rear grip, foregrip, butt cap, reel seat, locking collars, guide feet and graduated guide rings.
+- Spinning reel with body/frame, stem, spool core and lips, line wraps, bail wire, rotor arms, drag cap, crank and grip.
+- Main line path and separate leader section.
+- Float, split-shot style weight, hook, replaceable dough/pellet bait.
+- Landing net with rim, handle and woven/conical bag geometry.
 
-- `scripts/assets/fishing_tackle_factory.gd`: factory reusable untuk membuat set alat.
-- `scripts/assets/fishing_tackle_showcase.gd`: scene preview terisolasi untuk memeriksa aset tanpa mengubah gameplay.
-- `scenes/assets/fishing_tackle_showcase.tscn`: scene showcase.
+### Close-up interchangeable components
+Implemented in `scripts/assets/fishing_tackle_detail_factory.gd`:
+- Three hook silhouettes: standard, wide-gap and stronger/heavier profile. Each exposes eye, shank, bend, point and barb geometry.
+- Hook-eye line-knot inspection model with visible wraps and tag end.
+- Barrel swivel and snap clip.
+- Split-shot, olive and pear sinker silhouettes.
+- Slim waggler, pear float and sensitive slim-float silhouettes with antenna/stem colour sections.
+- Replaceable dough and pellet bait cluster.
 
-## Membuka preview
+These are game-ready procedural geometry prototypes, not scanned or manufacturer-accurate product replicas. Real-world size/strength compatibility must be set from the tutorial's chosen tackle specification before gameplay use.
 
-Buka proyek di Godot 4.8 lalu jalankan scene:
-`res://scenes/assets/fishing_tackle_showcase.tscn`
+## Files
 
-Scene ini hanya preview aset. Belum mengganti objek yang dipakai oleh `training.gd`.
+- `scripts/assets/fishing_tackle_factory.gd` — reusable main rod/reel/rig/net factory.
+- `scripts/assets/fishing_tackle_detail_factory.gd` — reusable close-up hooks, knot, swivel, snap, sinkers, float variants and bait.
+- `scripts/assets/fishing_tackle_showcase.gd` — isolated showcase scene setup and lighting.
+- `scenes/assets/fishing_tackle_showcase.tscn` — isolated showcase scene.
+- `docs/BATCH_DEVELOPMENT_STANDARD.md` — batch lifecycle and acceptance gates.
+- `AGENTS.md` — persistent Codex project constraints.
 
-## Batasan kualitas yang perlu diperiksa
+## Review in Godot
 
-Aset ini adalah model prosedural awal dari geometri Godot. Ia bukan hasil scan produk atau model high-poly hasil sculpt. Detail yang terlihat dibuat dari komponen geometri nyata, bukan sprite/ilustrasi. Sebelum produksi aset berikutnya, periksa:
-- Siluet dan proporsi joran serta reel pada close-up.
-- Guide ring dan posisi senar terhadap ring.
-- Ukuran eye, barb, dan point kail.
-- Keterbacaan kambangan dan pemberat.
-- Bentuk jaring serok.
-- Kinerja pada perangkat target.
+Open `res://scenes/assets/fishing_tackle_showcase.tscn` in Godot 4.8 and run the scene (F6). The showcase is isolated; it does not replace or modify the training gameplay scene.
 
-Jika perlu detail mikro tambahan, tingkatkan mesh dan material secara terukur. Jangan menambah polygon atau material tanpa manfaat visual yang terlihat di jarak kamera game.
+Inspect:
+1. Overall rod/reel silhouette and reel-seat proportions.
+2. Guide ring alignment and visible line route.
+3. Hook eye, bend, barb and point at close-up scale.
+4. Knot wraps and tag end readability.
+5. Differences among sinker and float variants.
+6. Net mesh appearance and mobile frame rate.
 
-## Integrasi gameplay
+## Verification status
 
-Jangan mengubah `training.gd`, `fishing_sim.gd`, tuning, atau scene latihan pada tahap asset ini. Factory harus tetap reusable; scene showcase tidak dipanggil dari gameplay sampai diperiksa dan disetujui.
+- Source files committed to the feature branch and fetched back from GitHub.
+- Godot import, parser, runtime, rendered visual, Web export and physical HP checks must be recorded only after they are actually run.
+- This batch's latest close-up detail additions have not yet been run through Godot 4.8 in an editor/runtime in this work session. Do not mark them as passed until verified.
+- A headless parse check alone is not a substitute for browser rendering or physical-device review.
 
-## Tahap aset berikutnya
+## Integration safety
 
-1. Penyempurnaan close-up dan varian joran/reel.
-2. Varian kail, simpul, leader, swivel dan pemberat.
-3. Varian kambangan.
-4. Umpan dan essen.
-5. Varian spesies ikan Nila, Lele, Bawal.
-6. Kolam, lapak, karakter pemandu, menu dan UI tutorial.
+Do not connect this showcase to `training.gd` or change `fishing_sim.gd`, gameplay tuning, casting, bite detection, hooking, fight, drag, line wear, landing, audio or haptics in this asset batch. Integration begins only after visual approval and a separate regression-tested integration batch.
+
+## Next work within Batch 1
+
+1. Run Godot 4.8 import/parser and open the showcase.
+2. Fix geometry, orientation, scale and material issues observed in the actual renderer.
+3. Refine the knot and line threading through guide rings.
+4. Check close-up readability and mobile performance.
+5. Publish one milestone Development Preview after the full batch passes its available checks.
