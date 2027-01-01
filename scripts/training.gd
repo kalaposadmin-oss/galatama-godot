@@ -637,11 +637,14 @@ func pointer_down(id: int,p: Vector2) -> void:
 		toggle_pause()
 		return
 	if paused:
-		if Rect2(514,332,252,44).has_point(ui):
+		if Rect2(514,302,252,44).has_point(ui):
 			haptics_enabled = not haptics_enabled
 			hud.queue_redraw()
-		elif Rect2(514,397,252,48).has_point(ui):
+		elif Rect2(514,365,252,48).has_point(ui):
 			toggle_pause()
+		elif Rect2(514,427,252,48).has_point(ui):
+			clear_input()
+			get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 		return
 	if sim.phase=="ready" and Rect2(800,18,152,45).has_point(ui):
 		clear_input()

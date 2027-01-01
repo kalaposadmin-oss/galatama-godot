@@ -1,6 +1,6 @@
 # GALATAMA — Tirta Desa
 
-**Prototipe Godot v0.0.3 • Fight & float realism**  
+**Prototipe Godot v0.0.13 • Main menu & fishing loop**  
 Checkpoint: 1 Januari 2027. Proyek mandiri, terpisah dari Desa Emmaus dan demo web GALATAMA.
 
 Satu lapak, satu kolam latihan, satu joran, satu umpan dan satu spesies nila dengan empat pola individu. Tujuannya menguji rasa memancing: membaca kambangan, mengendalikan tekanan saat ikan melawan, dan membawa ikan ke serok. Tidak membutuhkan addon atau internet.
@@ -122,3 +122,13 @@ Wear from simultaneous reel and drag is scaled by smoothstep(3.8,12.5,tension); 
 ## Checkpoint v0.0.12 — casting and landing polish
 
 Cast follow-through, line sway, camera response and float settling scale with cast power. Fish seats into net for .70 seconds before lift, with swim animation fading as lifted. Existing ballistic trajectory, splash shader, bite and fight rules, and render budget retained. Splash shader itself unchanged. Build and mobile visual playtest pending.
+
+
+## Menu utama v0.0.13
+
+- Scene awal sekarang menampilkan arena malam dengan kolam panjang, sembilan lapak berjajar, siluet pemancing, lampu hangat, dan navigasi yang ramah sentuh.
+- Tombol **Mulai Latihan** membuka scene memancing yang sudah ada. Panduan menjelaskan arah umpan, lemparan, pembacaan kambangan, sentakan, dan fight.
+- Tombol **Menu Utama** tersedia dari layar jeda. Sistem fight, input memancing, hasil tangkapan, dan visual scene latihan tetap memakai implementasi sebelumnya.
+- Arena menu dibuat dari mesh Godot ringan; tidak memerlukan Blender, gambar UI yang dipanggang, addon, atau aset berat tambahan.
+- Mode tambahan, ekonomi, banyak kolam, multiplayer, serta pilihan perlengkapan masih rencana dan belum masuk v0.0.13.
+- Verifikasi build Web dan live preview mengikuti status workflow GitHub Actions setelah commit ini.
