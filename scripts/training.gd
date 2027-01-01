@@ -8,6 +8,8 @@ var camera: Camera3D
 var zoom_camera: Camera3D
 var zoom_view: SubViewport
 var zoom_refresh_timer := 0.0
+var visual_elapsed := 0.0
+var mobile_web := false
 var last_visual_phase := ""
 var hud: Control
 var pond_mat: ShaderMaterial
@@ -102,6 +104,9 @@ func ring(parent: Node3D, p: Vector3, inner: float, outer: float, mat: Material)
 	return mesh_node(parent,m,mat,p)
 
 func _ready() -> void:
+	mobile_web = OS.has_feature("web") and OS.has_feature("mobile")
+	if mobile_web:
+		get_viewport().scaling_3d_scale = 0.7
 	build_world()
 	build_tackle()
 	build_zoom()
@@ -244,7 +249,7 @@ func build_tackle() -> void:
 
 func build_zoom() -> void:
 	zoom_view=SubViewport.new()
-	zoom_view.size=Vector2i(320,180)
+	zoom_view.size=Vector2i(240,135) if mobile_web else Vector2i(320,180)
 	zoom_view.world_3d=get_world_3d()
 	zoom_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	zoom_view.msaa_3d=Viewport.MSAA_DISABLED
@@ -374,7 +379,7 @@ func update_visuals(dt: float) -> void:
 		zoom_refresh_timer-=dt
 		if sim.phase!=last_visual_phase or zoom_refresh_timer<=0.0:
 			zoom_view.render_target_update_mode=SubViewport.UPDATE_ONCE
-			zoom_refresh_timer=0.083
+			zoom_refresh_timer=0.125 if mobile_web else 0.083
 		else:
 			zoom_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	else:
@@ -451,7 +456,11 @@ func _process(dt: float) -> void:
 		return
 	# Keep visual mesh generation to one pass per rendered frame; the simulation
 	# remains at 60 Hz and can catch up without rebuilding meshes repeatedly.
-	update_visuals(dt)
+	visual_elapsed += dt
+	if mobile_web and visual_elapsed < 1.0/30.0 and sim.phase == last_visual_phase:
+		return
+	update_visuals(visual_elapsed)
+	visual_elapsed = 0.0
 
 func aim_at(pixel: Vector2) -> void:
 	var origin:=camera.project_ray_origin(pixel)
