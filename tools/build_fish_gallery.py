@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isolated Godot gallery export; never modifies full project or gameplay."""
+"""Isolated Godot showcase exports; never modifies full project or gameplay."""
 import argparse
 import gzip
 import json
@@ -19,11 +19,25 @@ FILES = [
     "assets/nila.png", "assets/lele.webp", "assets/bawal.webp",
 ]
 
+ARENA_FILES = [
+    "scenes/assets/arena_showcase.tscn",
+    "scripts/arena/angler_activity.gd",
+    "scripts/arena/arena_anglers.gd",
+    "scripts/arena/arena_world.gd",
+    "scripts/arena/arena_showcase.gd",
+    "shaders/arena_water.gdshader",
+]
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=pathlib.Path, help="New empty export directory")
     parser.add_argument("--godot", default="godot")
+    parser.add_argument("--target", choices=["gallery", "arena"], default="gallery")
     args = parser.parse_args()
+    arena = args.target == "arena"
+    allowlist = ARENA_FILES if arena else FILES
+    scene = "scenes/assets/arena_showcase.tscn" if arena else "scenes/assets/fish_species_showcase.tscn"
+    title = "Arena 30 Lapak" if arena else "Galeri Ikan"
     dest = args.output.resolve()
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
@@ -33,15 +47,16 @@ def main():
         parser.error("Godot 4.8 required")
     with tempfile.TemporaryDirectory(prefix="galatama-gallery-") as tmp:
         project = pathlib.Path(tmp)
-        for rel in FILES:
+        for rel in allowlist:
             target = project / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / rel, target)
-        (project / "tools").mkdir()
-        shutil.copyfile(ROOT / "tools/bake_gallery_meshes.gd.txt", project / "tools/bake_gallery_meshes.gd")
+        if not arena:
+            (project / "tools").mkdir()
+            shutil.copyfile(ROOT / "tools/bake_gallery_meshes.gd.txt", project / "tools/bake_gallery_meshes.gd")
         config = (ROOT / "project.godot").read_text()
-        config = re.sub(r'config/name=.*', 'config/name="GALATAMA — Galeri Ikan"', config)
-        config = re.sub(r'run/main_scene=.*', 'run/main_scene="res://scenes/assets/fish_species_showcase.tscn"', config)
+        config = re.sub(r'config/name=.*', f'config/name="GALATAMA — {title}"', config)
+        config = re.sub(r'run/main_scene=.*', f'run/main_scene="res://{scene}"', config)
         config = config.replace("pointing/emulate_mouse_from_touch=false", "pointing/emulate_mouse_from_touch=true")
         (project / "project.godot").write_text(config)
         preset = (ROOT / "export_presets.cfg").read_text()
@@ -58,27 +73,33 @@ def main():
                 raise RuntimeError("Godot command failed: " + " ".join(opts))
 
         run("--editor", "--import", "--quit")
-        # Import-only downscaling + lossy encoding; original artwork untouched.
-        for rel in FILES[-3:]:
-            imp = project / (rel + ".import")
-            cfg = imp.read_text()
-            for key, value in {"compress/mode": "1", "compress/lossy_quality": "0.84",
-                               "process/size_limit": "1280", "mipmaps/generate": "true",
-                               "detect_3d/compress_to": "0"}.items():
-                cfg = re.sub(r"(?m)^" + re.escape(key) + r"=.*", key+"="+value, cfg)
-            imp.write_text(cfg)
-        shutil.rmtree(project / ".godot")
-        run("--editor", "--import", "--quit")
-        run("--script", "tools/bake_gallery_meshes.gd")
-        run("--editor", "--import", "--quit")
-        # Same regression suite, but allow the deliberately downscaled textures.
-        test = (ROOT / "tests/check_fish_species.gd").read_text().replace(
-            "skin.get_width() >= 1400", "skin.get_width() >= 1000 and skin.get_width() <= 1280")
-        (project / "check_gallery.gd").write_text(test)
-        run("--script", "check_gallery.gd")
-        (project / "check_gallery.gd").unlink()
-        (project / "check_gallery.gd.uid").unlink(missing_ok=True)
-        run("--quit-after", "50", "scenes/assets/fish_species_showcase.tscn")
+        if arena:
+            shutil.copyfile(ROOT / "tests/check_arena.gd", project / "check_arena.gd")
+            run("--script", "check_arena.gd")
+            (project / "check_arena.gd").unlink()
+            (project / "check_arena.gd.uid").unlink(missing_ok=True)
+        else:
+            # Import-only downscaling + lossy encoding; original artwork untouched.
+            for rel in FILES[-3:]:
+                imp = project / (rel + ".import")
+                cfg = imp.read_text()
+                for key, value in {"compress/mode": "1", "compress/lossy_quality": "0.84",
+                                   "process/size_limit": "1280", "mipmaps/generate": "true",
+                                   "detect_3d/compress_to": "0"}.items():
+                    cfg = re.sub(r"(?m)^" + re.escape(key) + r"=.*", key+"="+value, cfg)
+                imp.write_text(cfg)
+            shutil.rmtree(project / ".godot")
+            run("--editor", "--import", "--quit")
+            run("--script", "tools/bake_gallery_meshes.gd")
+            run("--editor", "--import", "--quit")
+            # Same regression suite, but allow the deliberately downscaled textures.
+            test = (ROOT / "tests/check_fish_species.gd").read_text().replace(
+                "skin.get_width() >= 1400", "skin.get_width() >= 1000 and skin.get_width() <= 1280")
+            (project / "check_gallery.gd").write_text(test)
+            run("--script", "check_gallery.gd")
+            (project / "check_gallery.gd").unlink()
+            (project / "check_gallery.gd.uid").unlink(missing_ok=True)
+        run("--quit-after", "50", scene)
         run("--export-release", "Web", str(dest / "index.html"))
 
     # Site hosting requires files below its per-file cap. Serve the same WASM
@@ -90,6 +111,8 @@ def main():
     html = dest / "index.html"
     shell = html.read_text()
     loader = (ROOT / "tools/gallery_web_loader.js").read_text().replace("__WASM_BYTES__", str(len(raw)))
+    if arena:
+        loader = loader.replace("Galeri belum siap", "Arena belum siap")
     shell = shell.replace('<script src="index.js"></script>', '<script>\n'+loader+'\n</script>\n<script src="index.js"></script>')
     if loader not in shell:
         raise RuntimeError("Godot loader shell changed")
@@ -101,7 +124,7 @@ def main():
     html.write_text(shell)
     files = {p.name:p.stat().st_size for p in dest.iterdir() if p.is_file()}
     (dest / "build-manifest.json").write_text(json.dumps({"godot": version.strip(), "files":files,
-         "source_allowlist": FILES}, indent=2)+"\n")
+         "source_allowlist": allowlist}, indent=2)+"\n")
     print(json.dumps(files, indent=2))
 
 if __name__ == "__main__":
