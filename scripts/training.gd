@@ -51,6 +51,7 @@ var haptics_enabled := true
 var last_taste_pulse := -1
 var fight_pulse_at := -100.0
 var previous_payout := false
+var previous_danger := false
 var previous_fight_move := ""
 var sound_player: AudioStreamPlayer
 var splash_sound: AudioStreamWAV
@@ -516,16 +517,24 @@ func _physics_process(dt: float) -> void:
 	sim.step(dt)
 	if sim.phase == "fight":
 		if sim.fight_elapsed > .25 and sim.clock - fight_pulse_at > .65:
-			if sim.payout and not previous_payout:
+			if sim.tension > 9.4 or (sim.line_wear > .8 and sim.tension > 5.0):
+				if not previous_danger:
+					trigger_haptic("danger")
+					fight_pulse_at = sim.clock
+					previous_danger = true
+			elif sim.payout and not previous_payout:
 				trigger_haptic("drag")
 				fight_pulse_at = sim.clock
 			elif sim.fight_mode != previous_fight_move and sim.fight_mode in ["run","side","dive"] and sim.tension > 2.0:
 				trigger_haptic("heavy_pull" if sim.fish_weight > 1.0 else "pull")
 				fight_pulse_at = sim.clock
+		if sim.tension < 8.5 and (sim.line_wear <= .8 or sim.tension < 4.5):
+			previous_danger = false
 		previous_payout = sim.payout
 		previous_fight_move = sim.fight_mode
 	else:
 		previous_payout = false
+		previous_danger = false
 		previous_fight_move = ""
 		fight_pulse_at = sim.clock
 	if sim.phase == "taste":
@@ -836,7 +845,9 @@ func trigger_haptic(kind: String) -> void:
 		duration = 40
 	elif kind == "hook":
 		duration = 34
-	if kind == "drag":
+	if kind == "danger":
+		duration = 110
+	elif kind == "drag":
 		duration = 36
 	elif kind == "pull":
 		duration = 25
@@ -847,6 +858,7 @@ func trigger_haptic(kind: String) -> void:
 		match kind:
 			"nibble": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(14)")
 			"bite": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate([28,32,48])")
+			"danger": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate([55,35,55])")
 			"drag": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate([18,24,18])")
 			"pull": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(25)")
 			"heavy_pull": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(55)")
