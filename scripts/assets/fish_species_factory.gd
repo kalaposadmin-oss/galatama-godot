@@ -4,10 +4,11 @@ extends RefCounted
 const SPECIES := ["Nila", "Lele", "Bawal"]
 const SKIN = preload("res://shaders/species_preview.gdshader")
 const PLATES := {
-	"Nila": preload("res://assets/nila.png"),
-	"Lele": preload("res://assets/lele.webp"),
-	"Bawal": preload("res://assets/bawal.webp"),
+	"Nila": "res://assets/nila.png",
+	"Lele": "res://assets/lele.webp",
+	"Bawal": "res://assets/bawal.webp",
 }
+const PLATE_SIZES := {"Nila": Vector2(1536,1024), "Lele": Vector2(2172,724), "Bawal": Vector2(1536,1024)}
 const PROFILES := {
 	"Nila": [
 		[53,486,550,3],[72,464,563,34],[112,437,587,63],[160,395,611,87],
@@ -28,20 +29,39 @@ const ANCHORS := {"Nila":[770,490,1450], "Lele":[1110,333,2120], "Bawal":[766,52
 }
 const STEPS := [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),Vector2i(0,0),Vector2i(1,1),Vector2i(0,1)]
 var st := SurfaceTool.new()
-var plate: Texture2D
+var plate_size: Vector2
 var profile: Array
 var origin: Vector2
 var unit: float
+static var mesh_cache: Dictionary = {}
 
 static func create(species: String) -> MeshInstance3D:
 	return new()._build(species)
 
 func _build(species: String) -> MeshInstance3D:
-	plate = PLATES[species]
+	plate_size = PLATE_SIZES[species]
 	profile = PROFILES[species]
 	var a: Array = ANCHORS[species]
 	origin = Vector2(a[0],a[1])
 	unit = 1.62 / float(a[2])
+	var result := MeshInstance3D.new()
+	result.name = species + "Mesh"
+	if not mesh_cache.has(species):
+		var baked_path := "res://assets/gallery_meshes/%s.res" % species.to_lower()
+		if ResourceLoader.exists(baked_path):
+			mesh_cache[species] = load(baked_path) as ArrayMesh
+		else:
+			mesh_cache[species] = _generate_mesh(species)
+	result.mesh = mesh_cache[species]
+	var material := ShaderMaterial.new()
+	material.shader = SKIN
+	material.set_shader_parameter("skin",load(PLATES[species]) as Texture2D)
+	material.set_shader_parameter("snout", (origin.x-profile[0][0])*unit)
+	result.material_override = material
+	result.extra_cull_margin = 0.36
+	return result
+
+func _generate_mesh(species: String) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_body()
 	match species:
@@ -50,20 +70,11 @@ func _build(species: String) -> MeshInstance3D:
 		"Bawal": _bawal()
 	st.generate_normals()
 	st.index()
-	var result := MeshInstance3D.new()
-	result.name = species + "Mesh"
-	result.mesh = st.commit()
-	var material := ShaderMaterial.new()
-	material.shader = SKIN
-	material.set_shader_parameter("skin",plate)
-	material.set_shader_parameter("snout", (origin.x-profile[0][0])*unit)
-	result.material_override = material
-	result.extra_cull_margin = 0.36
-	return result
+	return st.commit()
 
 func _vertex(p: Vector2, z: float, flex := 0.0, tint := Color.WHITE) -> void:
 	st.set_color(tint)
-	st.set_uv(p / plate.get_size())
+	st.set_uv(p / plate_size)
 	st.set_uv2(Vector2(flex,0))
 	st.add_vertex(Vector3(origin.x-p.x,origin.y-p.y,z)*unit)
 

@@ -1,0 +1,17 @@
+extends SceneTree
+## Offline mesh generation for the isolated gallery Web build.
+const Factory = preload("res://scripts/assets/fish_species_factory.gd")
+func _initialize() -> void:
+	var dir := "res://assets/gallery_meshes"
+	if DirAccess.make_dir_recursive_absolute(dir) != OK:
+		quit(1)
+		return
+	for species in Factory.SPECIES:
+		var model := Factory.create(species)
+		var err := ResourceSaver.save(model.mesh, "%s/%s.res" % [dir,species.to_lower()], ResourceSaver.FLAG_COMPRESS)
+		model.free()
+		if err != OK:
+			push_error("Mesh bake failed: " + species)
+			quit(1)
+			return
+	quit()
