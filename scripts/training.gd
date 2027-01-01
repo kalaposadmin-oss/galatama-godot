@@ -125,7 +125,7 @@ func _ready() -> void:
 	hud.zoom_texture=zoom_view.get_texture()
 	hud.queue_redraw()
 	update_visuals(0.0)
-	print("GALATAMA v0.0.4: training scene ready")
+	print("GALATAMA v0.0.5: training scene ready")
 
 func build_world() -> void:
 	var env:=WorldEnvironment.new()
@@ -268,9 +268,9 @@ func build_zoom() -> void:
 
 # Parallel transport is approximated with a stable up reference for slender tubes.
 func curve_mesh(points: Array[Vector3], first: float, last: float, sides: int=6) -> ArrayMesh:
-	var st:=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var verts: Array[Vector3]=[]
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
 	for i in range(points.size()):
 		var dir: Vector3
 		if i==0:
@@ -289,17 +289,24 @@ func curve_mesh(points: Array[Vector3], first: float, last: float, sides: int=6)
 		var radius:=lerpf(first,last,i/float(points.size()-1))
 		for j in range(sides):
 			var a:=TAU*j/sides
-			verts.append(points[i]+(u*cos(a)+v*sin(a))*radius)
+			var normal := u*cos(a)+v*sin(a)
+			verts.append(points[i]+normal*radius)
+			normals.append(normal)
 	for i in range(points.size()-1):
 		for j in range(sides):
 			var a:=i*sides+j
 			var b:=i*sides+(j+1)%sides
 			var c:=a+sides
 			var d:=b+sides
-			for index in [a,c,b,b,c,d]:
-				st.add_vertex(verts[index])
-	st.generate_normals()
-	return st.commit()
+			indices.append_array(PackedInt32Array([a,c,b,b,c,d]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 func bez(a: Vector3,b: Vector3,c: Vector3,x: float) -> Vector3:
 	return a.lerp(b,x).lerp(b.lerp(c,x),x)
@@ -330,9 +337,10 @@ func update_visuals(dt: float) -> void:
 		var pull: Vector3 = (sim.fish-a).normalized()
 		mid -= Vector3(pull.x,0,pull.z)*sim.bend*.18
 	var pts: Array[Vector3]=[]
-	for i in range(20):
-		pts.append(bez(a,mid,b,i/19.0))
-	rod.mesh=curve_mesh(pts,0.023,0.0034,8)
+	var rod_segments := 12 if mobile_web else 19
+	for i in range(rod_segments+1):
+		pts.append(bez(a,mid,b,float(i)/rod_segments))
+	rod.mesh=curve_mesh(pts,0.023,0.0034,6 if mobile_web else 8)
 	var handle_dir: Vector3=(mid-a).normalized()
 	handle.position=a
 	if handle_dir.length_squared()>0.1:
@@ -360,9 +368,9 @@ func update_visuals(dt: float) -> void:
 	var slack:=maxf(sim.line_length-b.distance_to(sim.bob)-sim.bob.distance_to(sim.hook),0.0)
 	if sim.phase=="casting":
 		slack+=0.12
-	var air_points:=line_curve(b,sim.bob,slack,26)
+	var air_points:=line_curve(b,sim.bob,slack,14 if mobile_web else 26)
 	line.mesh=curve_mesh(air_points,0.0024,0.0027,4)
-	leader.mesh=curve_mesh(line_curve(sim.bob,sim.hook,slack*0.32,10,true),0.0018,0.0018,4)
+	leader.mesh=curve_mesh(line_curve(sim.bob,sim.hook,slack*0.32,6 if mobile_web else 10,true),0.0018,0.0018,4)
 	fish_obj.visible=sim.fish_visible
 	if sim.fish_visible:
 		var dir:=sim.fish_heading
@@ -384,7 +392,7 @@ func update_visuals(dt: float) -> void:
 		zoom_refresh_timer-=dt
 		if sim.phase!=last_visual_phase or zoom_refresh_timer<=0.0:
 			zoom_view.render_target_update_mode=SubViewport.UPDATE_ONCE
-			zoom_refresh_timer=0.125 if mobile_web else 0.083
+			zoom_refresh_timer= (0.033 if sim.phase in ["bite","taste"] else 0.067) if mobile_web else 0.033
 		else:
 			zoom_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	else:
@@ -475,7 +483,7 @@ func _process(dt: float) -> void:
 			quality_elapsed = 0.0
 			quality_frames = 0
 	visual_elapsed += dt
-	if mobile_web and visual_elapsed < 1.0/visual_hz and sim.phase == last_visual_phase:
+	if mobile_web and sim.phase not in ["bite","taste"] and visual_elapsed < 1.0/visual_hz and sim.phase == last_visual_phase:
 		return
 	update_visuals(visual_elapsed)
 	visual_elapsed = 0.0
@@ -507,6 +515,8 @@ func toggle_pause() -> void:
 		hud.queue_redraw()
 		return
 	paused=not paused
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("document.getElementById('galatama-full')?.style.setProperty('display','" + ("block" if paused else "none") + "')")
 	clear_input()
 	hud.queue_redraw()
 
