@@ -10,6 +10,9 @@ var zoom_view: SubViewport
 var zoom_refresh_timer := 0.0
 var visual_elapsed := 0.0
 var mobile_web := false
+var quality_elapsed := 0.0
+var quality_frames := 0
+var visual_hz := 30.0
 var last_visual_phase := ""
 var hud: Control
 var pond_mat: ShaderMaterial
@@ -105,6 +108,8 @@ func ring(parent: Node3D, p: Vector3, inner: float, outer: float, mat: Material)
 
 func _ready() -> void:
 	mobile_web = OS.has_feature("web") and OS.has_feature("mobile")
+	if OS.has_feature("web"):
+		mobile_web = mobile_web or bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches"))
 	if mobile_web:
 		get_viewport().scaling_3d_scale = 0.7
 	build_world()
@@ -120,7 +125,7 @@ func _ready() -> void:
 	hud.zoom_texture=zoom_view.get_texture()
 	hud.queue_redraw()
 	update_visuals(0.0)
-	print("GALATAMA v0.0.3: training scene ready")
+	print("GALATAMA v0.0.4: training scene ready")
 
 func build_world() -> void:
 	var env:=WorldEnvironment.new()
@@ -456,8 +461,21 @@ func _process(dt: float) -> void:
 		return
 	# Keep visual mesh generation to one pass per rendered frame; the simulation
 	# remains at 60 Hz and can catch up without rebuilding meshes repeatedly.
+	if mobile_web:
+		quality_elapsed += dt
+		quality_frames += 1
+		if quality_elapsed >= 3.0:
+			var fps := quality_frames / quality_elapsed
+			if fps < 27.0:
+				visual_hz = 20.0
+				get_viewport().scaling_3d_scale = 0.55
+			elif fps > 42.0:
+				visual_hz = 30.0
+				get_viewport().scaling_3d_scale = 0.7
+			quality_elapsed = 0.0
+			quality_frames = 0
 	visual_elapsed += dt
-	if mobile_web and visual_elapsed < 1.0/30.0 and sim.phase == last_visual_phase:
+	if mobile_web and visual_elapsed < 1.0/visual_hz and sim.phase == last_visual_phase:
 		return
 	update_visuals(visual_elapsed)
 	visual_elapsed = 0.0
