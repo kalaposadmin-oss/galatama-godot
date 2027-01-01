@@ -379,6 +379,8 @@ func line_curve(a: Vector3,b: Vector3,slack: float,segments: int,underwater: boo
 		var envelope:=sin(PI*u)
 		var motion: float = (.006+.012*sim.payout_rate)*sin(sim.clock*22-u*18)*clampf(sim.tension/7,0,1)
 		var wind:=sim.current.x*2.5*sag
+		if sim.phase == "casting" and not underwater:
+			wind += .10 * sim.power * sin(sim.elapsed*8.0-u*4.0) * exp(-sim.elapsed*1.5)
 		var p:=a.lerp(b,u)+Vector3((.10*sag*sin(u*PI+sim.clock*.8)+wind)+motion,-sag,motion*.4)*envelope
 		if not underwater and sim.phase not in ["ready","charging","casting","landing"] and b.y < 0.3 and u>0.24:
 			p.y=maxf(p.y,-0.012) if b.y>=0 else p.y
@@ -423,14 +425,14 @@ func update_visuals(dt: float) -> void:
 	bait.visible=sim.phase in ["ready","charging","casting","settle"]
 	var slack:=maxf(sim.line_length-b.distance_to(sim.bob)-sim.bob.distance_to(sim.hook),0.0)
 	if sim.phase=="casting":
-		slack+=0.12
+		slack+=.08+.18*sim.power*exp(-sim.elapsed*1.8)
 	var air_points:=line_curve(b,sim.bob,slack,14 if mobile_web else 26)
 	line.mesh=curve_mesh(air_points,0.0024,0.0027,4)
 	leader.mesh=curve_mesh(line_curve(sim.bob,sim.hook,slack*0.32,6 if mobile_web else 10,true),0.0018,0.0018,4)
 	fish_obj.visible=sim.fish_visible
 	if sim.fish_visible:
 		var dir:=sim.fish_heading
-		var swim: float = (.24+sim.effort*.92) if sim.phase=="fight" else (.31 if sim.phase=="landing" else .12)
+		var swim: float = (.24+sim.effort*.92) if sim.phase=="fight" else (.31*(1.0-smoothstep(.70,2.35,sim.elapsed))+.06 if sim.phase=="landing" else .06)
 		fish_obj.pose_at(sim.fish,dir,sim.clock,swim,0.86+sim.fish_weight*0.32)
 	net_obj.visible=sim.ready_to_net() or sim.phase=="landing" or (sim.phase=="result" and sim.result_ok)
 	if net_obj.visible:
@@ -491,6 +493,8 @@ func update_visuals(dt: float) -> void:
 	pond_mat.set_shader_parameter("current_xz",Vector2(sim.current.x,sim.current.z))
 	# A small, physical camera response to jerks, with a fixed horizon otherwise.
 	var shake: float = (.002+.004*sim.effort)*clampf(sim.tension/8.0,0,1) if sim.phase=="fight" else 0.0
+	if sim.phase=="casting":
+		shake=.006*sim.power*exp(-sim.elapsed*7.0)
 	camera.position=Vector3(0,1.48,1.70)+Vector3(sin(sim.clock*21)*shake,cos(sim.clock*17)*shake,0)
 	camera.look_at(Vector3(0,.20,-7.5))
 	update_sounds(dt)
