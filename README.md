@@ -106,3 +106,7 @@ PWA tidak mengurangi waktu unduhan kunjungan pertama; cache membantu kunjungan b
 Game memberi pulsa kecil saat ikan mencicipi umpan, pola lebih tegas saat kambangan memberi tanda mantap, dan getar konfirmasi setelah sentakan berhasil mengaitkan ikan. Getar bisa dinonaktifkan melalui menu jeda. Browser atau perangkat yang tidak mendukung haptic tetap dapat dimainkan dengan tanda visual dan audio.
 
 Detail implementasi dan setelan tersimpan di [docs/PERFORMANCE_v0.0.3.md](docs/PERFORMANCE_v0.0.3.md).
+
+## Checkpoint v0.0.9 — sensitivitas kambangan
+
+Jendela sentak acak per profil: 1,35–2,15; 1,9–2,8; 1,1–1,8; 0,85–1,45 detik. Nilai tuning awal, bukan aturan biologis. Kualitas kait menurun mendekati akhir jendela; sentilan kecil lebih pendek dan dangkal. Haptic, warmup, fullscreen dan fisika fight dipertahankan. Perlu playtest HP sebelum ACC. Belum ada sistem level baru.
