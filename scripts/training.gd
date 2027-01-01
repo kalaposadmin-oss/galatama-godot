@@ -7,6 +7,8 @@ var sim := Sim.new()
 var camera: Camera3D
 var zoom_camera: Camera3D
 var zoom_view: SubViewport
+var zoom_refresh_timer := 0.0
+var last_visual_phase := ""
 var hud: Control
 var pond_mat: ShaderMaterial
 var rod: MeshInstance3D
@@ -113,7 +115,7 @@ func _ready() -> void:
 	hud.zoom_texture=zoom_view.get_texture()
 	hud.queue_redraw()
 	update_visuals(0.0)
-	print("GALATAMA v0.0.2: training scene ready")
+	print("GALATAMA v0.0.3: training scene ready")
 
 func build_world() -> void:
 	var env:=WorldEnvironment.new()
@@ -242,10 +244,10 @@ func build_tackle() -> void:
 
 func build_zoom() -> void:
 	zoom_view=SubViewport.new()
-	zoom_view.size=Vector2i(480,270)
+	zoom_view.size=Vector2i(320,180)
 	zoom_view.world_3d=get_world_3d()
-	zoom_view.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
-	zoom_view.msaa_3d=Viewport.MSAA_2X
+	zoom_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	zoom_view.msaa_3d=Viewport.MSAA_DISABLED
 	add_child(zoom_view)
 	zoom_camera=Camera3D.new()
 	zoom_view.add_child(zoom_camera)
@@ -318,9 +320,9 @@ func update_visuals(dt: float) -> void:
 		var pull: Vector3 = (sim.fish-a).normalized()
 		mid -= Vector3(pull.x,0,pull.z)*sim.bend*.18
 	var pts: Array[Vector3]=[]
-	for i in range(25):
-		pts.append(bez(a,mid,b,i/24.0))
-	rod.mesh=curve_mesh(pts,0.023,0.0034,10)
+	for i in range(20):
+		pts.append(bez(a,mid,b,i/19.0))
+	rod.mesh=curve_mesh(pts,0.023,0.0034,8)
 	var handle_dir: Vector3=(mid-a).normalized()
 	handle.position=a
 	if handle_dir.length_squared()>0.1:
@@ -340,7 +342,7 @@ func update_visuals(dt: float) -> void:
 	for guide in rings:
 		guide_points.append(guide.position)
 	guide_points.append(b)
-	rod_feed.mesh=curve_mesh(guide_points,0.0017,0.0017,5)
+	rod_feed.mesh=curve_mesh(guide_points,0.0017,0.0017,4)
 	bobber.position=sim.bob
 	bobber.rotation=Vector3(sim.float_tilt.x,0,sim.float_tilt.y)
 	bait.position=sim.hook
@@ -348,9 +350,9 @@ func update_visuals(dt: float) -> void:
 	var slack:=maxf(sim.line_length-b.distance_to(sim.bob)-sim.bob.distance_to(sim.hook),0.0)
 	if sim.phase=="casting":
 		slack+=0.12
-	var air_points:=line_curve(b,sim.bob,slack,36)
-	line.mesh=curve_mesh(air_points,0.0024,0.0027,5)
-	leader.mesh=curve_mesh(line_curve(sim.bob,sim.hook,slack*0.32,14,true),0.0018,0.0018,5)
+	var air_points:=line_curve(b,sim.bob,slack,26)
+	line.mesh=curve_mesh(air_points,0.0024,0.0027,4)
+	leader.mesh=curve_mesh(line_curve(sim.bob,sim.hook,slack*0.32,10,true),0.0018,0.0018,4)
 	fish_obj.visible=sim.fish_visible
 	if sim.fish_visible:
 		var dir:=sim.fish_heading
@@ -367,7 +369,18 @@ func update_visuals(dt: float) -> void:
 	target.position=sim.aim+Vector3.UP*0.018
 	var zoom_on: bool=sim.phase not in ["ready","charging","casting","result","landing"]
 	var trophy: bool=sim.phase=="result" and sim.result_ok
-	zoom_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS if zoom_on or trophy else SubViewport.UPDATE_DISABLED
+	var zoom_active: bool = zoom_on or trophy
+	if zoom_active:
+		zoom_refresh_timer-=dt
+		if sim.phase!=last_visual_phase or zoom_refresh_timer<=0.0:
+			zoom_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+			zoom_refresh_timer=0.083
+		else:
+			zoom_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	else:
+		zoom_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		zoom_refresh_timer=0.0
+	last_visual_phase=sim.phase
 	if trophy:
 		# The actual landed fish, photographed from its side in the same 3D world.
 		var forward: Vector3=sim.net_heading
@@ -432,6 +445,12 @@ func _physics_process(dt: float) -> void:
 		elif sim.phase=="fight":
 			play_fx(strike_sound)
 		last_phase=sim.phase
+
+func _process(dt: float) -> void:
+	if paused or book_open:
+		return
+	# Keep visual mesh generation to one pass per rendered frame; the simulation
+	# remains at 60 Hz and can catch up without rebuilding meshes repeatedly.
 	update_visuals(dt)
 
 func aim_at(pixel: Vector2) -> void:
