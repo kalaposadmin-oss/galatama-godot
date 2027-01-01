@@ -68,3 +68,21 @@ training.gd menyimpan cache indeks tabung berdasarkan jumlah titik dan sisi, ser
 
 ### Batas perubahan
 Gameplay, visual, layout layar, kontrol sentak, dan kontrol fullscreen tidak diubah. Jika perubahan berikutnya mengubah warmup, cadence inset, resolusi, physics, atau fullscreen, perbarui dokumen ini dan nomor versi.
+
+
+## Checkpoint v0.0.8 — haptic feedback
+
+### Getar dan timing
+- Getar otomatis aktif secara default pada perangkat Android yang mendukungnya.
+- Ketika ikan mencicipi umpan, game memberi pulsa singkat pada waktu gerak kecil kambangan yang disimulasikan. Setiap pusat gigitan hanya memberi satu pulsa.
+- Saat tanda gigitan mantap dimulai, browser menerima pola dua pulsa singkat untuk membedakannya dari getar kecil.
+- Setelah sentakan berhasil mengaitkan ikan, ada pulsa konfirmasi. Sentakan gagal tidak memberi pulsa kait.
+- Getar dapat dimatikan/dinyalakan dari menu jeda. Pilih GETAR untuk mengubah status; LANJUT atau ESC kembali ke permainan.
+- Di Android native, implementasi memakai haptic OS. Di web, implementasi mencoba Browser Vibration API dan memeriksa keberadaannya. Browser/HP dapat menolak atau tidak mendukung getar; permainan tetap berjalan tanpa error dan tanpa menjadikan getar satu-satunya penanda gigitan.
+- Desktop tanpa dukungan getar tidak melakukan apa-apa.
+
+### Cakupan teknis
+Perubahan hanya menambah umpan balik getar dan satu kontrol GETAR dalam panel jeda. Tidak mengubah fisika kambangan, jendela sentak, perilaku ikan, kontrol utama, tata letak bermain, atau setelan performa v0.0.7. Nomor versi proyek: v0.0.8.
+
+### Verifikasi
+Project diimpor dan scene dibuka memakai Godot 4.8 headless tanpa error parser. Getar fisik perlu dicoba pada HP Android/browser nyata karena headless tidak memiliki motor haptic; dukungan Browser Vibration API bervariasi menurut browser dan perangkat.
