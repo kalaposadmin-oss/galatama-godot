@@ -34,3 +34,37 @@ Lingkungan ini tidak menyediakan perangkat Android fisik dengan GPU browser. Tid
 4. Saat ikan fight, amati riak, kamera inset, joran dan senar selama sedikitnya satu menit.
 5. Ulangi pada HP Android kelas rendah dan menengah, serta catat tipe perangkat, versi browser, FPS jika tersedia, dan suhu/thermal throttling.
 6. Pastikan build yang sama tetap bisa dibuka setelah reload offline apabila service worker sudah selesai memasang cache.
+
+
+## Checkpoint v0.0.7 — respons sentak dan render pertarungan
+
+Tanggal: 1 Januari 2027 (WIB)
+
+### Perilaku yang dikunci
+- Sentakan diterima langsung pada event tekan ketika fase gigitan aktif; tidak menunggu event lepas.
+- Sesaat sesudah sentak, simulasi berubah ke fase fight dan ikan 3D ditampilkan pada update visual berikutnya.
+- Di web/HP, kamera inset mempertahankan gambar kambangan satu tick saat fase berubah dari gigitan ke fight. Inset lalu kembali refresh berkala. Tujuannya menghindari dua kamera dirender pada frame sentakan yang sama.
+- Tidak menunda input sentak, tidak mengubah fase simulasi, aturan gigitan, kekuatan ikan, tegangan senar, atau kontrol pemain.
+
+### Persiapan aset sebelum gigitan
+Saat startup web, model ikan yang benar-benar dipakai permainan dan kamera inset dirender satu kali pada posisi tersembunyi di bawah dasar kolam. Objek ikan disembunyikan lagi setelah frame render. Warmup ini memakai objek/material sebenarnya, bukan instans preview terpisah. Input dan simulasi menunggu warmup selesai; menu tetap memakai alur yang sama.
+
+### Optimasi geometri tali dan joran
+training.gd menyimpan cache indeks tabung berdasarkan jumlah titik dan sisi, serta cache koordinat lingkaran untuk tiap jumlah sisi. Buffer vertex dan normal dialokasikan berukuran tetap untuk setiap update; tidak membangun array indeks baru per segmen dan tidak menghitung ulang sin/cos lingkaran setiap frame. Geometri visual tetap menghasilkan bentuk tali, leader, feed, dan lengkung joran yang sama.
+
+### Setelan proyek yang perlu dipertahankan
+- Godot 4.8, Web dengan renderer Compatibility / GL Compatibility.
+- Resolusi desain 1280×720; stretch canvas_items dengan aspect expand.
+- Web HP memakai scaling 3D adaptif, tanpa mengubah ukuran/layout HUD.
+- Viewport inset 240×135 pada HP, 320×180 di desktop; MSAA off.
+- Simulasi physics tetap 60 tick/detik. Penurunan frekuensi hanya untuk refresh visual pada perangkat HP.
+- Fullscreen HP muncul sebelum permainan dimulai, lalu tombol disembunyikan setelah fullscreen aktif; pengguna dapat mengakses kontrol jeda di dalam permainan.
+
+### Verifikasi
+- Godot 4.8 headless mengimpor project dan membuka scene tanpa error.
+- Uji otomatis lokal menjalankan empat pola ikan: setiap sentak langsung masuk fight, fish node menjadi terlihat, inset dijadwalkan kembali pada tick visual berikutnya, dan mesh joran/senar memiliki permukaan/index yang valid.
+- GitHub Actions workflow “Godot Web Preview”: export sukses dan deploy GitHub Pages sukses untuk checkpoint ini.
+- Uji GPU/fps di perangkat HP nyata tetap perlu dicatat oleh pemain; uji headless bukan pengukuran performa GPU.
+
+### Batas perubahan
+Gameplay, visual, layout layar, kontrol sentak, dan kontrol fullscreen tidak diubah. Jika perubahan berikutnya mengubah warmup, cadence inset, resolusi, physics, atau fullscreen, perbarui dokumen ini dan nomor versi.
