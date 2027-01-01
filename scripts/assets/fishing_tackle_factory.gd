@@ -168,8 +168,6 @@ static func make_float(parent: Node3D, origin: Vector3, mats: Dictionary) -> Nod
 	cylinder_between(float_root, Vector3(0.0, 0.025, 0.0), Vector3(0.0, 0.13, 0.0), 0.020, 0.014, mats.float_yellow, 14)
 	cylinder_between(float_root, Vector3(0.0, 0.13, 0.0), Vector3(0.0, 0.245, 0.0), 0.014, 0.009, mats.float_red, 14)
 	cylinder_between(float_root, Vector3(0.0, 0.245, 0.0), Vector3(0.0, 0.34, 0.0), 0.009, 0.003, mats.float_red, 10)
-	# Painted visibility bands.
-	cylinder_between(float_root, Vector3(0.095, 0.045, 0.0), Vector3(0.104, 0.060, 0.0), 0.020, 0.019, mats.float_yellow, 16)
 	return float_root
 
 static func make_sinker(parent: Node3D, origin: Vector3, mat: Material) -> Node3D:
