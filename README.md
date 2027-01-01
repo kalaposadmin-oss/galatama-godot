@@ -114,3 +114,7 @@ Jendela sentak acak per profil: 1,35–2,15; 1,9–2,8; 1,1–1,8; 0,85–1,45 d
 ## Checkpoint v0.0.10 — fight feedback
 
 Weight influence on fish power increased from .47 to .72; final surge duration varies .85–1.35 seconds and thrust multiplier is 1.48. Fight haptics distinguish drag onset and loaded direction changes, with a .65-second cooldown; heavier fish get longer pulses. Existing bite timing and render settings unchanged. Requires build verification and mobile playtest; v0.0.9 accepted by player.
+
+## Checkpoint v0.0.11 — line risk calibration
+
+Wear from simultaneous reel and drag is scaled by smoothstep(3.8,12.5,tension); worn line fails only under load above 5.0. Overload break threshold and slack rules unchanged. Danger haptic on high tension or worn line under load, with hysteresis and existing cooldown. No render changes. Statistical balance and build still require verification.
