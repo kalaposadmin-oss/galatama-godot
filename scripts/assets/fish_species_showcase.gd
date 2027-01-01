@@ -61,7 +61,7 @@ func _button(title: String) -> Button:
 	selected.bg_color = Color("#585134")
 	selected.border_color = Color("#d9bd72")
 	b.add_theme_stylebox_override("normal",normal)
-	b.add_theme_stylebox_override("hover",selected)
+	b.add_theme_stylebox_override("hover",normal)
 	b.add_theme_stylebox_override("pressed",selected)
 	return b
 
@@ -134,6 +134,7 @@ func select_species(index: int) -> void:
 	_refresh()
 
 func _refresh() -> void:
+	_update_camera()
 	var names := ["Kecil","Sedang","Besar"]
 	heading.text = actor.species + "  ·  " + names[actor.size_index] + "  ·  " + Actor.MODES[actor.mode]
 	mode_button.text = "Gerak: " + Actor.MODES[actor.mode]
@@ -162,10 +163,15 @@ func _update_camera() -> void:
 		return
 	var dim := get_viewport().get_visible_rect().size
 	var aspect := dim.x/maxf(dim.y,1)
-	camera.size = maxf(2.10,2.65/maxf(aspect,0.5))/zoom
+	var frame := 1.88 if actor.species != "Lele" else 1.55
+	if actor.mode == 4:
+		frame = 2.90
+	elif actor.size_index == 2 or absf(pitch) > 0.6:
+		frame = 2.35
+	camera.size = maxf(frame,2.65/maxf(aspect,0.5))/zoom
 	camera.position = Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*5.0
 	camera.look_at(Vector3.ZERO,Vector3.UP)
-	camera.v_offset = 0.02
+	camera.v_offset = 0.075
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

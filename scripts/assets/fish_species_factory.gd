@@ -1,39 +1,53 @@
 extends RefCounted
-## Isolated visual asset data, not real fish weight or fishing simulation data.
-## Local +X = head; +Y = dorsal; tail motion is in Z.
+## Pixel landmarks on the side plates. Each body section records x, crown, belly,
+## half-width. +X points towards the mouth. The two sides share a texture.
 const SPECIES := ["Nila", "Lele", "Bawal"]
 const SKIN = preload("res://shaders/species_preview.gdshader")
-# Ordered x, vertical radius, side radius, centre-y, from tail wrist to snout.
+const PLATES := {
+	"Nila": preload("res://assets/nila.png"),
+	"Lele": preload("res://assets/lele.webp"),
+	"Bawal": preload("res://assets/bawal.webp"),
+}
 const PROFILES := {
 	"Nila": [
-		Vector4(-0.61,0.035,0.035,0.0), Vector4(-0.47,0.096,0.065,0.0),
-		Vector4(-0.25,0.205,0.109,0.015), Vector4(0.00,0.255,0.137,0.015),
-		Vector4(0.24,0.219,0.124,0.0), Vector4(0.39,0.145,0.105,-0.016),
-		Vector4(0.51,0.08,0.071,-0.035), Vector4(0.57,0.021,0.023,-0.04)],
+		[53,486,550,3],[72,464,563,34],[112,437,587,63],[160,395,611,87],
+		[224,352,642,105],[315,274,683,128],[414,228,716,145],[540,202,728,155],
+		[670,197,731,151],[795,220,726,135],[918,262,683,108],[1025,332,620,76],
+		[1090,386,570,54],[1152,400,563,45],[1210,390,582,31],[1240,403,575,4]],
 	"Lele": [
-		Vector4(-0.67,0.036,0.029,0.0), Vector4(-0.52,0.064,0.052,0.0),
-		Vector4(-0.29,0.098,0.088,0.0), Vector4(-0.06,0.119,0.112,0.0),
-		Vector4(0.21,0.126,0.144,0.0), Vector4(0.44,0.108,0.167,-0.014),
-		Vector4(0.58,0.064,0.141,-0.027), Vector4(0.63,0.018,0.030,-0.029)],
+		[220,333,350,8],[250,310,378,65],[300,285,404,114],[445,244,434,161],
+		[580,211,458,168],[720,203,469,151],[900,211,465,139],[1100,222,450,121],
+		[1350,237,432,98],[1600,252,407,73],[1800,270,381,54],[1870,275,384,35],[1930,260,399,3]],
 	"Bawal": [
-		Vector4(-0.51,0.035,0.034,0.0), Vector4(-0.41,0.125,0.062,0.0),
-		Vector4(-0.24,0.281,0.105,0.011), Vector4(-0.02,0.336,0.145,0.018),
-		Vector4(0.19,0.285,0.141,0.004), Vector4(0.36,0.178,0.105,-0.014),
-		Vector4(0.48,0.070,0.059,-0.034), Vector4(0.52,0.022,0.018,-0.037)],
+		[34,551,620,4],[59,515,654,47],[120,466,696,92],[205,390,737,130],
+		[315,307,801,155],[448,250,850,173],[575,218,855,181],[680,220,846,174],
+		[800,255,829,150],[900,319,815,125],[1000,363,747,96],[1085,398,657,73],
+		[1140,427,584,52],[1187,437,580,42],[1228,423,595,27],[1270,411,580,4]],
 }
-const PALETTES := {
-	"Nila": [Color("#58664d"),Color("#9ca68b"),Color("#d5c8a7"),Color("#66735a"),Color("#3c4b3c")],
-	"Lele": [Color("#333b39"),Color("#545f56"),Color("#a9a395"),Color("#626459"),Color("#394039")],
-	"Bawal": [Color("#485557"),Color("#aab5ad"),Color("#ba7450"),Color("#665d50"),Color("#3b4a4b")],
+const ANCHORS := {"Nila":[770,490,1450], "Lele":[1110,333,2120], "Bawal":[766,520,1490]
 }
+const STEPS := [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),Vector2i(0,0),Vector2i(1,1),Vector2i(0,1)]
+var st := SurfaceTool.new()
+var plate: Texture2D
+var profile: Array
+var origin: Vector2
+var unit: float
 
 static func create(species: String) -> MeshInstance3D:
-	assert(SPECIES.has(species))
-	var st := SurfaceTool.new()
+	return new()._build(species)
+
+func _build(species: String) -> MeshInstance3D:
+	plate = PLATES[species]
+	profile = PROFILES[species]
+	var a: Array = ANCHORS[species]
+	origin = Vector2(a[0],a[1])
+	unit = 1.62 / float(a[2])
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_body(st, species)
-	_fins(st, species)
-	_face(st, species)
+	_body()
+	match species:
+		"Nila": _nila()
+		"Lele": _lele()
+		"Bawal": _bawal()
 	st.generate_normals()
 	st.index()
 	var result := MeshInstance3D.new()
@@ -41,197 +55,123 @@ static func create(species: String) -> MeshInstance3D:
 	result.mesh = st.commit()
 	var material := ShaderMaterial.new()
 	material.shader = SKIN
-	material.set_shader_parameter("scale_pattern", 0.0 if species == "Lele" else 1.0)
+	material.set_shader_parameter("skin",plate)
+	material.set_shader_parameter("snout", (origin.x-profile[0][0])*unit)
 	result.material_override = material
-	# Allow for shader-driven tail excursion and barbel motion.
-	result.extra_cull_margin = 0.32
+	result.extra_cull_margin = 0.36
 	return result
 
-static func _profile(species: String, x: float) -> Vector4:
-	var rows: Array = PROFILES[species]
-	for i in range(rows.size() - 1):
-		var a: Vector4 = rows[i]
-		var b: Vector4 = rows[i + 1]
-		if x <= b.x:
-			var t := clampf((x-a.x)/(b.x-a.x), 0.0, 1.0)
-			# Smooth cubic interpolation with local tangents for continuous contours.
-			var pre: Vector4 = rows[maxi(0,i-1)]
-			var post: Vector4 = rows[mini(rows.size()-1,i+2)]
-			var m0 := (b-pre)*(b.x-a.x)/maxf(0.001,b.x-pre.x)
-			var m1 := (post-a)*(b.x-a.x)/maxf(0.001,post.x-a.x)
-			var p := a.cubic_interpolate(b, a-m0, b+m1, t)
-			return Vector4(x,maxf(0.002,p.y),maxf(0.002,p.z),p.w)
-	return rows[-1]
+func _vertex(p: Vector2, z: float, flex := 0.0, tint := Color.WHITE) -> void:
+	st.set_color(tint)
+	st.set_uv(p / plate.get_size())
+	st.set_uv2(Vector2(flex,0))
+	st.add_vertex(Vector3(origin.x-p.x,origin.y-p.y,z)*unit)
 
-static func _v(st: SurfaceTool, p: Vector3, c: Color, uv: Vector2 = Vector2(0,-1)) -> void:
-	st.set_color(c)
-	st.set_uv(uv)
-	st.add_vertex(p)
+func _section(x: float) -> Vector3:
+	for i in range(1,profile.size()):
+		var a: Array = profile[i-1]
+		var b: Array = profile[i]
+		if x <= b[0]:
+			var t: float = clampf((x-a[0])/float(b[0]-a[0]),0,1)
+			return Vector3(a[1],a[2],a[3]).lerp(Vector3(b[1],b[2],b[3]),t)
+	var last: Array = profile[-1]
+	return Vector3(last[1],last[2],last[3])
 
-static func _body_vertex(st: SurfaceTool, species: String, x: float, angle: float, u: float, v: float) -> void:
-	var p := _profile(species,x)
-	var y := sin(angle)
-	var side := cos(angle)
-	var palette: Array = PALETTES[species]
-	var color: Color = palette[1]
-	if y > 0.0:
-		color = color.lerp(palette[0],pow(y,1.4)*0.90)
-	else:
-		color = color.lerp(palette[2],pow(-y,2.4)*0.90)
-	if species == "Nila":
-		var bands := pow(0.5+0.5*cos(x*44.0+y*1.65),4.0)
-		color = color.darkened(bands*0.23*(1.0-absf(y))*(1.0-smoothstep(0.16,0.46,x)))
-	elif species == "Lele":
-		color = color.darkened(0.055*(0.5+0.5*sin(x*63.0+sin(angle*22.0)*3.0)))
-	else:
-		color = color.darkened(0.08*(0.5+0.5*cos(x*19.0)))
-	_v(st,Vector3(x,p.w+p.y*y,p.z*side),color,Vector2(u,v))
+func _depth(p: Vector2) -> float:
+	var s := _section(p.x)
+	var h := (p.y-s.x)/(s.y-s.x)*2.0-1.0
+	return s.z*sqrt(maxf(0,1-h*h))
 
-static func _body(st: SurfaceTool,species: String) -> void:
-	var rows: Array = PROFILES[species]
-	var lo: float = rows[0].x
-	var hi: float = rows[-1].x
-	const RINGS = 44
-	const SEGMENTS = 32
-	for i in range(RINGS):
+func _body() -> void:
+	const SEGMENTS := 40
+	var rings := []
+	for i in range(profile.size()-1):
+		for k in range(4):
+			rings.append(lerpf(profile[i][0],profile[i+1][0],k/4.0))
+	rings.append(float(profile[-1][0]))
+	for i in range(rings.size()-1):
 		for j in range(SEGMENTS):
-			for pair in [Vector2i(i,j),Vector2i(i+1,j+1),Vector2i(i+1,j), Vector2i(i,j),Vector2i(i,j+1),Vector2i(i+1,j+1)]:
-				var u: float = float(pair.x)/RINGS
-				var v: float = float(pair.y)/SEGMENTS
-				_body_vertex(st,species,lerpf(lo,hi,u),v*TAU,u,v)
-	# Fully capped snout/tail wrist (hidden beneath mouth and tail fin).
-	for x in [lo,hi]:
-		var p := _profile(species,x)
+			for step in STEPS:
+				var x: float = rings[i+step.x]
+				var s := _section(x)
+				var angle: float = TAU*((j+step.y)%SEGMENTS)/SEGMENTS
+				_vertex(Vector2(x,lerpf(s.x,s.y,0.5-0.5*sin(angle))),cos(angle)*s.z)
+	for end in [0,-1]:
+		var x: float = rings[end]
+		var s := _section(x)
 		for j in range(SEGMENTS):
-			var a := float(j)/SEGMENTS*TAU
-			var b := float(j+1)/SEGMENTS*TAU
-			var center := Vector3(x,p.w,0)
-			var pa := center+Vector3(0,sin(a)*p.y,cos(a)*p.z)
-			var pb := center+Vector3(0,sin(b)*p.y,cos(b)*p.z)
-			var c: Color = PALETTES[species][1]
-			_v(st,center,c); _v(st,pa if x == lo else pb,c); _v(st,pb if x == lo else pa,c)
+			_vertex(Vector2(x,(s.x+s.y)*0.5),0)
+			for k in ([0,1] if end == 0 else [1,0]):
+				var angle: float = TAU*((j+k)%SEGMENTS)/SEGMENTS
+				_vertex(Vector2(x,lerpf(s.x,s.y,0.5-0.5*sin(angle))),cos(angle)*s.z)
 
-# Fin strip: paired root/tip samples, built as a one-piece web with fine radial rays.
-static func _fin(st: SurfaceTool, roots: Array, tips: Array, base: Color, edge: Color) -> void:
-	const RAY_SUB = 5
-	const DEPTH = 4
-	for i in range((roots.size()-1)*RAY_SUB):
-		for j in range(DEPTH):
-			for q in [Vector2i(i,j),Vector2i(i+1,j),Vector2i(i+1,j+1),Vector2i(i,j),Vector2i(i+1,j+1),Vector2i(i,j+1)]:
-				var index: int = mini(roots.size()-2,int(q.x/RAY_SUB))
-				var t: float = float(q.x)/RAY_SUB-index
-				var f: float = float(q.y)/DEPTH
-				var root: Vector3 = roots[index].lerp(roots[index+1],t)
-				var tip: Vector3 = tips[index].lerp(tips[index+1],t)
-				var point := root.lerp(tip,f)
-				# Very slight web pleat, never a floating disconnected ray.
-				point.z += sin(t*TAU)*sin(f*PI)*0.003
-				var c := base.lerp(edge,pow(f,0.9)).darkened(0.17 if q.x%RAY_SUB == 0 else 0.0)
-				_v(st,point,c,Vector2(-f,-1))
+## Paired root/edge landmarks form flexible membranes. Paired fins conform to
+## the flank at the root then lift away from the skin towards the tip.
+func _fin(rows: Array, lift := 0.0) -> void:
+	for side in ([-1.0,1.0] if lift > 0 else [0.0]):
+		for i in range(rows.size()-1):
+			for j in range(7):
+				for step in STEPS:
+					var row: Array = rows[i+step.x]
+					var t: float = (j+step.y)/7.0
+					var p := Vector2(row[0],row[1]).lerp(Vector2(row[2],row[3]),t)
+					var z: float = side*(_depth(p)+1.5+lift*t*t)
+					_vertex(p,z,t)
 
-static func _median_fin(st: SurfaceTool,species: String,xs: Array,ys: Array,upper: bool,base: Color,edge: Color) -> void:
-	var roots: Array = []
-	var tips: Array = []
-	for i in range(xs.size()):
-		var x: float = xs[i]
-		var p := _profile(species,x)
-		roots.append(Vector3(x,p.w+p.y*(0.78 if upper else -0.78),0))
-		tips.append(Vector3(x,ys[i],0))
-	_fin(st,roots,tips,base,edge)
+func _nila() -> void:
+	_fin([[412,235,420,206],[450,225,452,169],[477,216,491,139],[516,209,540,116],
+		[555,202,589,108],[600,199,640,104],[655,197,690,105],[712,207,739,107],
+		[788,224,833,122],[865,252,929,147],[943,295,1039,169],[1000,331,1127,198],
+		[1038,360,1184,238],[1060,374,1205,273],[1078,393,1184,327],[1086,398,1154,364],[1090,400,1101,374]])
+	_fin([[1160,406,1205,381],[1180,415,1320,294],[1195,439,1410,246],[1200,450,1457,250],
+		[1200,465,1480,300],[1200,490,1490,402],[1200,513,1477,515],[1200,542,1486,622],
+		[1190,555,1457,695],[1180,560,1410,703],[1164,556,1310,648],[1150,555,1205,589]])
+	_fin([[811,716,856,760],[870,692,941,780],[950,650,1050,782],[1015,615,1145,772],
+		[1040,594,1205,753],[1055,576,1165,650],[1070,572,1132,595],[1085,569,1095,585]])
+	_fin([[455,552,529,503],[457,569,646,451],[461,584,735,442],[466,603,681,545],
+		[473,617,629,632],[481,628,566,655],[490,635,520,645]],48)
+	_fin([[464,711,512,751],[495,718,665,873],[542,720,654,815],[580,725,630,755]],38)
 
-static func _fins(st: SurfaceTool,species: String) -> void:
-	var palette: Array = PALETTES[species]
-	var base: Color = palette[3]
-	var edge: Color = palette[4]
-	var tail_x: float = PROFILES[species][0].x
-	var roots: Array = []
-	var tips: Array = []
-	var tail_shape: Array
-	match species:
-		"Nila":
-			_median_fin(st,species,[0.20,0.10,-0.03,-0.16,-0.29,-0.43,-0.50], [0.20,0.33,0.36,0.32,0.29,0.23,0.10],true,base,edge)
-			_median_fin(st,species,[-0.06,-0.18,-0.31,-0.45],[-0.22,-0.32,-0.29,-0.11],false,base,edge)
-			tail_shape = [Vector2(-0.89,0.20),Vector2(-0.97,0.13),Vector2(-0.99,0),Vector2(-0.97,-0.13),Vector2(-0.89,-0.20)]
-		"Lele":
-			_median_fin(st,species,[0.25,0.10,-0.08,-0.25,-0.42,-0.58,-0.65],[0.14,0.21,0.20,0.17,0.12,0.075,0.043],true,base,edge)
-			_median_fin(st,species,[-0.05,-0.19,-0.36,-0.52,-0.64],[-0.11,-0.16,-0.13,-0.10,-0.04],false,base,edge)
-			tail_shape = [Vector2(-0.85,0.11),Vector2(-0.93,0.087),Vector2(-0.96,0),Vector2(-0.93,-0.087),Vector2(-0.85,-0.11)]
-		_:
-			_median_fin(st,species,[0.10,0.01,-0.10,-0.22,-0.31],[0.29,0.49,0.42,0.32,0.21],true,base,edge)
-			_median_fin(st,species,[-0.04,-0.15,-0.30,-0.41],[-0.32,-0.43,-0.32,-0.13],false,base,edge)
-			_median_fin(st,species,[-0.31,-0.36,-0.40],[0.20,0.24,0.15],true,base,edge)
-			tail_shape = [Vector2(-0.86,0.215),Vector2(-0.93,0.18),Vector2(-0.71,0),Vector2(-0.93,-0.18),Vector2(-0.86,-0.215)]
-	for i in range(tail_shape.size()):
-		var tip: Vector2 = tail_shape[i]
-		roots.append(Vector3(tail_x+0.018,lerpf(0.035,-0.035,float(i)/(tail_shape.size()-1)),0))
-		tips.append(Vector3(tip.x,tip.y,0))
-	_fin(st,roots,tips,base,edge)
-	for side in [-1.0,1.0]:
-		var root_z: float = _profile(species,0.18).z*0.88*side
-		_fin(st,[Vector3(0.23,-0.055,root_z),Vector3(0.18,-0.09,root_z),Vector3(0.12,-0.10,root_z*0.9)],
-			[Vector3(-0.02,-0.07,root_z+side*0.15),Vector3(-0.16,-0.14,root_z+side*0.11),Vector3(-0.08,-0.21,root_z+side*0.065)],base,edge)
-		var belly: float = -_profile(species,0.035).y*0.70
-		_fin(st,[Vector3(0.055,belly,side*0.052),Vector3(-0.02,belly,side*0.046),Vector3(-0.10,belly*0.92,side*0.037)],
-			[Vector3(-0.11,belly-0.10,side*0.10),Vector3(-0.22,belly-0.075,side*0.085),Vector3(-0.18,belly-0.01,side*0.06)],base,edge)
+func _lele() -> void:
+	_fin([[750,220,790,188],[865,229,880,153],[950,235,970,146],[1170,247,1180,154],
+		[1460,260,1460,167],[1640,275,1660,184],[1780,286,1810,207],[1830,290,1880,226],[1860,290,1910,248]])
+	_fin([[1080,430,1120,478],[1170,426,1220,501],[1330,410,1370,510],[1510,390,1550,501],
+		[1690,372,1710,475],[1790,367,1820,443],[1850,364,1880,407]])
+	_fin([[1830,288,1930,250],[1870,297,2010,218],[1890,308,2080,212],[1900,318,2130,237],
+		[1900,335,2155,284],[1900,352,2159,360],[1890,365,2136,420],[1880,370,2092,456],
+		[1850,374,2010,454],[1830,370,1910,408]])
+	_fin([[580,390,707,364],[585,397,753,373],[590,403,778,403],[600,412,782,460],
+		[605,420,760,500],[614,425,715,503],[622,430,660,475]],78)
+	_fin([[922,451,1000,456],[933,453,1055,486],[941,457,1034,528],[955,461,985,500]],46)
+	for side in [-1,1]:
+		for j in range(4):
+			var start := Vector3(255+j*14,323+j*19,side*(46+j*9))
+			var tip := Vector3([32,15,115,260][j],[181,440,603,568][j],side*[250,310,182,116][j])
+			var control := Vector3([105,-28,70,214][j],[268,365,473,522][j],side*270)
+			_barbel(start,control,tip)
 
-static func _tube(st: SurfaceTool,points: Array,radius: float,end_radius: float,color: Color) -> void:
-	const SIDES = 7
-	for i in range(points.size()-1):
-		var a: Vector3 = points[i]
-		var b: Vector3 = points[i+1]
-		var axis := (b-a).normalized()
-		var hint := Vector3.UP if absf(axis.dot(Vector3.UP)) < 0.9 else Vector3.FORWARD
-		var u := axis.cross(hint).normalized()
-		var v := axis.cross(u).normalized()
-		var ra := lerpf(radius,end_radius,float(i)/(points.size()-1))
-		var rb := lerpf(radius,end_radius,float(i+1)/(points.size()-1))
-		for j in range(SIDES):
-			var n := u*cos(TAU*j/SIDES)+v*sin(TAU*j/SIDES)
-			var m := u*cos(TAU*(j+1)/SIDES)+v*sin(TAU*(j+1)/SIDES)
-			for point in [a+n*ra,b+n*rb,b+m*rb,a+n*ra,b+m*rb,a+m*ra]:
-				_v(st,point,color)
+func _barbel(a: Vector3,b: Vector3,c: Vector3) -> void:
+	for i in range(20):
+		for j in range(6):
+			for step in STEPS:
+				var t: float = (i+step.x)/20.0
+				var p := a.lerp(b,t).lerp(b.lerp(c,t),t)
+				var tangent := (b-a).lerp(c-b,t).normalized()
+				var u := tangent.cross(Vector3.BACK).normalized()
+				var v := tangent.cross(u)
+				var theta: float = (j+step.y)*TAU/6
+				p += (u*cos(theta)+v*sin(theta))*lerpf(6.0,0.8,t)
+				_vertex(Vector2(p.x,p.y),p.z,0.3*t,Color(0.28,0.22,0.16,0))
 
-static func _eye(st: SurfaceTool,center: Vector3,radii: Vector3,color: Color) -> void:
-	for i in range(12):
-		for j in range(20):
-			for q in [Vector2i(i,j),Vector2i(i+1,j),Vector2i(i+1,j+1),Vector2i(i,j),Vector2i(i+1,j+1),Vector2i(i,j+1)]:
-				var theta := float(q.x)/12.0*PI
-				var phi := float(q.y)/20.0*TAU
-				var direction := Vector3(sin(theta)*cos(phi),cos(theta),sin(theta)*sin(phi))
-				_v(st,center+direction*radii,color)
-
-static func _face(st: SurfaceTool,species: String) -> void:
-	var eye_x := 0.37 if species == "Nila" else (0.44 if species == "Lele" else 0.31)
-	var eye_y := 0.065 if species == "Lele" else 0.092
-	var eye_r := 0.024 if species == "Lele" else 0.038
-	var p := _profile(species,eye_x)
-	for side in [-1.0,1.0]:
-		var eye_z: float = p.z*sqrt(maxf(0.1,1.0-pow((eye_y-p.w)/p.y,2.0)))*side
-		_eye(st,Vector3(eye_x,eye_y,eye_z),Vector3(eye_r*1.18,eye_r*1.18,eye_r*0.45),Color("#343a32"))
-		_eye(st,Vector3(eye_x,eye_y,eye_z+side*eye_r*0.29),Vector3(eye_r*0.90,eye_r*0.90,eye_r*0.36),Color("#b88c50") if species != "Lele" else Color("#827c66"))
-		_eye(st,Vector3(eye_x+eye_r*0.12,eye_y,eye_z+side*eye_r*0.52),Vector3(eye_r*0.54,eye_r*0.57,eye_r*0.27),Color("#111715"))
-		_eye(st,Vector3(eye_x+eye_r*0.21,eye_y+eye_r*0.28,eye_z+side*eye_r*0.74),Vector3(eye_r*0.13,eye_r*0.13,eye_r*0.075),Color("#e9e9d3"))
-		var gill: Array = []
-		for i in range(13):
-			var theta := lerpf(-1.04,1.05,i/12.0)
-			var x: float = eye_x-0.125-0.042*cos(theta)
-			var gp := _profile(species,x)
-			gill.append(Vector3(x,gp.w+gp.y*sin(theta),side*(gp.z*cos(theta)+0.002)))
-		_tube(st,gill,0.005,0.002,PALETTES[species][0].darkened(0.24))
-		if species == "Lele":
-			# Four pairs of tapering barbels emerge at mouth/head.
-			for j in range(4):
-				var start := Vector3(0.55-0.04*j,-0.035-0.012*j,side*(0.075+0.009*j))
-				var path: Array = []
-				for i in range(12):
-					var t := i/11.0
-					path.append(start+Vector3((0.14-0.05*j)*t-0.20*t*t,-0.045*t*t,side*(0.20+0.028*j)*sin(t*PI*0.58)))
-				_tube(st,path,0.006-j*0.0006,0.0007,Color("#a6a08b"))
-	var hi: float = PROFILES[species][-1].x
-	var mouth: Array = []
-	for i in range(13):
-		var z := lerpf(-0.058,0.058,i/12.0)
-		var x := hi-0.009-absf(z)*0.74
-		var mp := _profile(species,x)
-		mouth.append(Vector3(x,mp.w-0.006,z))
-	_tube(st,mouth,0.006 if species != "Lele" else 0.008,0.004,Color("#3a3430"))
+func _bawal() -> void:
+	_fin([[600,245,628,197],[668,245,725,104],[723,260,807,51],[782,277,872,29],
+		[833,307,903,66],[884,331,955,174],[913,352,1000,243],[927,358,1022,311],[933,360,966,328]])
+	_fin([[1051,398,1078,370],[1090,426,1113,356],[1118,436,1144,364],[1130,445,1161,400],[1140,446,1145,417]])
+	_fin([[1165,455,1250,403],[1200,464,1370,303],[1220,477,1450,258],[1235,490,1510,251],
+		[1240,498,1475,350],[1240,505,1410,479],[1240,515,1402,514],[1240,526,1437,605],
+		[1240,542,1494,728],[1230,554,1515,822],[1210,565,1435,798],[1190,570,1360,745],[1185,565,1240,620]])
+	_fin([[857,801,915,853],[916,779,1003,933],[954,758,1101,979],[1000,716,1113,873],
+		[1040,669,1152,768],[1090,607,1174,680],[1117,582,1162,592]])
+	_fin([[309,696,425,664],[318,705,513,653],[326,714,573,665],[337,724,502,723],
+		[351,733,435,752],[358,740,394,748]],61)
+	_fin([[585,837,657,841],[607,840,726,855],[620,845,740,910],[632,847,732,995],[644,846,685,948]],47)

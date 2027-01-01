@@ -19,6 +19,8 @@ func _run() -> void:
 		_check(actor.model is MeshInstance3D,"Missing model")
 		if not is_instance_valid(actor.model):
 			continue
+		var skin: Texture2D = actor.model.material_override.get_shader_parameter("skin")
+		_check(skin != null and skin.get_width() >= 1400,"Missing detailed skin")
 		var mesh: ArrayMesh = actor.model.mesh
 		_check(mesh.get_surface_count() == 1,"Expected single surface per species")
 		var arrays := mesh.surface_get_arrays(0)
@@ -36,6 +38,7 @@ func _run() -> void:
 		var tested := 0
 		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 		for j in range(vertices.size()):
+			_check(uvs[j].is_finite(),"Invalid UV")
 			if uvs[j].y >= 0 and absf(vertices[j].z) > 0.05 and absf(vertices[j].y) < 0.025:
 				tested += 1
 				if normals[j].z*vertices[j].z > 0:
