@@ -41,6 +41,10 @@ Ini source project untuk editor Godot. Belum ada APK atau EXE siap install dan b
 - Jangan terus menggulung melawan drag. Model keausan senar akan menambah risiko putus. Mode bantuan memperlihatkan tekanan dan kondisi senar.
 - Jika ikan sudah lelah, berada dekat serok dan bergerak terkendali, tekan SEROK. Berat ditampilkan setelah pendaratan.
 
+## Rencana tutorial bertingkat
+
+Rancangan tutorial tiga ikan (Nila → Lele → Bawal), pemandu, setelan kedalaman dan perlengkapan ada di [docs/GALATAMA_TUTORIAL_PROGRESSION_SPEC.md](docs/GALATAMA_TUTORIAL_PROGRESSION_SPEC.md). Ini rancangan yang belum diimplementasikan; build saat ini tetap satu kolam latihan dengan satu set otomatis dan nila.
+
 ## Perubahan dari v0.0.1
 
 - Cue tarikan menetap dan validasi sentak menggunakan keadaan simulasi yang sama. Tidak ada jeda tersembunyi 0,28 detik dan klik/tap tidak menunggu pelepasan jari.
