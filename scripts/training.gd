@@ -47,6 +47,8 @@ var cast_max := 0.0
 var cast_swing := 0.0
 var space_reel := false
 var sound_on := true
+var haptics_enabled := true
+var last_taste_pulse := -1
 var sound_player: AudioStreamPlayer
 var splash_sound: AudioStreamWAV
 var click_sound: AudioStreamWAV
@@ -131,7 +133,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		warmup_active = true
 		call_deferred("warmup_first_fight")
-	print("GALATAMA v0.0.7: training scene ready")
+	print("GALATAMA v0.0.8: training scene ready")
 
 func warmup_first_fight() -> void:
 	# Prime the actual fish, material and both real cameras, not a disposable copy.
@@ -509,8 +511,19 @@ func _physics_process(dt: float) -> void:
 		sim.reel=maxf(touch_reel,1.0 if space_reel else 0.0)
 		touch_reel=move_toward(touch_reel,0,dt*3.5)
 	sim.step(dt)
+	if sim.phase == "taste":
+		for i in range(sim.taste_centers.size()):
+			var nibble_time: float = sim.taste_centers[i]
+			if i > last_taste_pulse and sim.elapsed >= nibble_time and sim.elapsed-dt < nibble_time:
+				last_taste_pulse = i
+				trigger_haptic("nibble")
+				break
 	if sim.phase!=last_phase:
 		print("GALATAMA: ",sim.phase)
+		if sim.phase == "taste":
+			last_taste_pulse = -1
+		elif sim.phase == "bite":
+			trigger_haptic("bite")
 		if sim.phase in ["landing","result"]:
 			clear_input()
 		if sim.phase=="settle":
@@ -594,7 +607,10 @@ func pointer_down(id: int,p: Vector2) -> void:
 		toggle_pause()
 		return
 	if paused:
-		if n.y>0.4 and n.y<0.66:
+		if Rect2(514,332,252,44).has_point(ui):
+			haptics_enabled = not haptics_enabled
+			hud.queue_redraw()
+		elif Rect2(514,397,252,48).has_point(ui):
 			toggle_pause()
 		return
 	if sim.phase=="ready" and Rect2(800,18,152,45).has_point(ui):
@@ -636,7 +652,10 @@ func pointer_down(id: int,p: Vector2) -> void:
 		# A press when the sustained bite begins is accepted immediately.
 		# No need to wait for pointer-up, and the same event cannot also reel.
 		if sim.phase in ["bite","wait","taste","approach","settle"]:
+			var valid_bite := sim.can_strike()
 			sim.strike()
+			if valid_bite and sim.phase == "fight":
+				trigger_haptic("hook")
 			hud.queue_redraw()
 			return
 		active[id]={"mode":"action","start":p,"last":p,"time":sim.clock,"last_time":sim.clock}
@@ -729,7 +748,10 @@ func _input(event: InputEvent) -> void:
 					cast_start=sim.clock
 					sim.set_phase("charging")
 				elif sim.phase in ["wait","taste","bite","approach","settle"]:
+					var valid_bite := sim.can_strike()
 					sim.strike()
+					if valid_bite and sim.phase == "fight":
+						trigger_haptic("hook")
 				elif sim.phase=="fight":
 					space_reel=true
 				elif sim.phase=="result":
@@ -789,6 +811,23 @@ func build_sounds() -> void:
 	click_sound=noise_fx("click")
 	strike_sound=noise_fx("strike")
 
+func trigger_haptic(kind: String) -> void:
+	if not haptics_enabled:
+		return
+	var duration := 16
+	if kind == "bite":
+		duration = 40
+	elif kind == "hook":
+		duration = 34
+	if OS.has_feature("web"):
+		# Browser Vibration API is best effort and may be unavailable or blocked.
+		match kind:
+			"nibble": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(14)")
+			"bite": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate([28,32,48])")
+			_: JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(34)")
+	elif OS.has_feature("android"):
+		Input.vibrate_handheld(duration, 0.45 if kind == "nibble" else 0.75)
+
 func play_fx(fx: AudioStreamWAV) -> void:
 	if not sound_on or not is_instance_valid(sound_player):
 		return
@@ -804,3 +843,4 @@ func update_sounds(dt: float) -> void:
 		elif sim.reel_rate>.22:
 			play_fx(click_sound)
 			sound_tick=.17
+
