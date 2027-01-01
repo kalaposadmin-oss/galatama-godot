@@ -2,8 +2,8 @@
 config_version=5
 
 [application]
-config/name="GALATAMA — Tirta Desa v0.0.2"
-config/version="0.0.2"
+config/name="GALATAMA — Tirta Desa v0.0.3"
+config/version="0.0.3"
 run/main_scene="res://scenes/training.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/description="Prototipe memancing orang pertama"
@@ -20,7 +20,7 @@ window/handheld/orientation=0
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/msaa_3d=0
 textures/default_filters/use_nearest_mipmap_filter=false
 environment/defaults/default_clear_color=Color(0.36, 0.51, 0.40, 1)
 

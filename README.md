@@ -1,7 +1,7 @@
 # GALATAMA — Tirta Desa
 
-**Prototipe Godot v0.0.2 • Fight & float realism**  
-Checkpoint: 31 Desember 2026. Proyek mandiri, terpisah dari Desa Emmaus dan demo web GALATAMA.
+**Prototipe Godot v0.0.3 • Fight & float realism**  
+Checkpoint: 1 Januari 2027. Proyek mandiri, terpisah dari Desa Emmaus dan demo web GALATAMA.
 
 Satu lapak, satu kolam latihan, satu joran, satu umpan dan satu spesies nila dengan empat pola individu. Tujuannya menguji rasa memancing: membaca kambangan, mengendalikan tekanan saat ikan melawan, dan membawa ikan ke serok. Tidak membutuhkan addon atau internet.
 
@@ -9,7 +9,7 @@ Satu lapak, satu kolam latihan, satu joran, satu umpan dan satu spesies nila den
 
 1. Simpan v0.0.1 sebagai cadangan. Ekstrak ZIP versi baru ke folder **berbeda**.
 2. Buka **Godot 4.8 Standard**, ke Project Manager.
-3. Klik Import, pilih `project.godot` dalam folder `galatama-godot-v0.0.2`, lalu Import & Edit.
+3. Klik Import, pilih `project.godot` dalam folder `galatama-godot-v0.0.3`, lalu Import & Edit.
 4. Tunggu impor aset selesai, tekan F5.
 
 Ini source project untuk editor Godot. Belum ada APK atau EXE siap install dan belum dipasang pada GitHub Pages.
@@ -72,7 +72,7 @@ Ini source project untuk editor Godot. Belum ada APK atau EXE siap install dan b
 - `scripts/fish_model.gd`, `shaders/` — mesh dan shader asli.
 - `assets/` — gambar konsep asli serta font dengan lisensi.
 - `docs/GALATAMA_FISHING_MECHANICS_SPEC.md` — snapshot **rancangan v0.4-draft**, tidak otomatis semuanya sudah dibuat.
-- `docs/IMPLEMENTATION_v0.0.2.md` — catatan implementasi, parameter dan fokus uji.
+- `docs/IMPLEMENTATION_v0.0.3.md` — catatan implementasi, parameter dan fokus uji.
 
 
 ## Live preview Web
@@ -85,3 +85,9 @@ Repository ini menggunakan Godot 4.8 stable dan preset Web tanpa multithreading,
 - Demo Three.js sebelumnya tetap berada di repository galatama, tidak disentuh.
 
 Untuk export Web manual: install export templates Godot 4.8 yang sesuai, buka Project > Export > Web, lalu export ke export/index.html. Sajikan menggunakan server HTTP/HTTPS, bukan membuka file langsung. Export Web memerlukan browser dengan WebGL 2 dan WebAssembly.
+
+## Optimasi performa v0.0.3
+
+Versi ini mengurangi beban visual pada HP dengan GPU terbatas sambil menjaga loop memancing dan tampilan utama: simulasi tetap 60 Hz, sedangkan mesh joran/senar dan HUD diperbarui sekali per frame render. SubViewport untuk kamera kambangan/ikan memakai resolusi 320×180 tanpa MSAA dan hanya dirender saat diperlukan dengan target sekitar 12 Hz. Mesh senar memakai lebih sedikit segmen, shader air menghitung gelombang lebih ringan, dan MSAA scene utama dimatikan. Konfigurasi ETC2 untuk ekspor Web tetap dipertahankan. PWA aktif agar browser dapat menyimpan build setelah muatan pertama dan membuka build yang pernah dimuat ketika offline.
+
+PWA tidak mengurangi waktu unduhan kunjungan pertama; cache membantu kunjungan berikutnya setelah build selesai dimuat. Perubahan grafis menurunkan kerja per frame secara struktural, tetapi belum membuktikan angka FPS di semua HP. Tidak ada perangkat Android fisik dalam lingkungan build ini; uji FPS, suhu, dan jeda sentak tetap perlu dilakukan pada beberapa perangkat nyata.
