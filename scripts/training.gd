@@ -133,7 +133,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		warmup_active = true
 		call_deferred("warmup_first_fight")
-	print("GALATAMA v0.0.8: training scene ready")
+	print("GALATAMA v0.0.9: training scene ready")
 
 func warmup_first_fight() -> void:
 	# Prime the actual fish, material and both real cameras, not a disposable copy.
