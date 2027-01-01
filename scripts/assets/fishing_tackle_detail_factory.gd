@@ -34,12 +34,12 @@ static func rod_between(parent: Node3D, start: Vector3, finish: Vector3, radius_
 
 static func ring(parent: Node3D, position: Vector3, radius: float, thickness: float, material: Material, axis: Vector3 = Vector3.FORWARD) -> MeshInstance3D:
 	var mesh := TorusMesh.new()
-	mesh.inner_radius = radius
+	mesh.inner_radius = maxf(0.0001, radius - thickness)
 	mesh.outer_radius = radius + thickness
 	mesh.rings = 28
 	mesh.ring_segments = 10
 	var instance := add_mesh(parent, mesh, material, position)
-	instance.quaternion = Quaternion(Vector3.FORWARD, axis.normalized())
+	instance.quaternion = Quaternion(Vector3.UP, axis.normalized())
 	return instance
 
 static func tube_path(parent: Node3D, points: PackedVector3Array, radius: float, material: Material) -> void:
@@ -75,10 +75,19 @@ static func create_hook(parent: Node3D, origin: Vector3, size: float, style: int
 			Vector3(0.20, -0.23, 0.0), Vector3(0.29, -0.15, 0.0),
 			Vector3(0.29, -0.035, 0.0), Vector3(0.235, 0.045, 0.0)
 		])
-	tube_path(hook, points, 0.010 if style < 2 else 0.014, metal)
-	# Sharpened point and outward barb are separate tapered pieces.
-	rod_between(hook, points[points.size() - 2], points[points.size() - 1], 0.010, 0.0015, metal, 8)
-	rod_between(hook, Vector3(0.105, -0.155, 0.0), Vector3(0.145, -0.105, 0.0), 0.008, 0.001, metal, 7)
+	var wire_radius := 0.010 if style < 2 else 0.014
+	var curve := Curve3D.new()
+	for i in range(points.size()):
+		var tangent := (points[mini(i+1, points.size()-1)] - points[maxi(i-1, 0)]) / 6.0
+		curve.add_point(points[i], -tangent, tangent)
+	curve.bake_interval = 0.009
+	var smooth := curve.get_baked_points()
+	for i in range(smooth.size()-1):
+		var taper_a := lerpf(wire_radius, 0.001, clampf((float(i) / (smooth.size()-1)-0.84)/0.16, 0, 1))
+		var taper_b := lerpf(wire_radius, 0.001, clampf((float(i+1) / (smooth.size()-1)-0.84)/0.16, 0, 1))
+		rod_between(hook, smooth[i], smooth[i+1], taper_a, taper_b, metal, 10)
+	var base := points[points.size()-2].lerp(points[points.size()-1], 0.23)
+	rod_between(hook, base, base + Vector3(-0.035, -0.055, 0.0), wire_radius * 0.8, 0.001, metal, 7)
 	return hook
 
 static func create_line_knot(parent: Node3D, origin: Vector3, scale_factor: float, line_material: Material, hook_material: Material) -> Node3D:
@@ -91,10 +100,15 @@ static func create_line_knot(parent: Node3D, origin: Vector3, scale_factor: floa
 	ring(knot, Vector3.ZERO, 0.060, 0.010, hook_material)
 	rod_between(knot, Vector3(0.0, -0.05, 0.0), Vector3(0.0, -0.30, 0.0), 0.014, 0.010, hook_material, 10)
 	rod_between(knot, Vector3(0.0, 0.055, 0.0), Vector3(0.0, 0.27, 0.0), 0.0035, 0.0035, line_material, 6)
-	for i in range(5):
-		var y := -0.045 - float(i) * 0.026
-		ring(knot, Vector3(0.0, y, 0.0), 0.019, 0.0035, line_material, Vector3.UP)
-	rod_between(knot, Vector3(0.015, -0.15, 0.0), Vector3(0.09, -0.23, 0.0), 0.0035, 0.002, line_material, 6)
+	var wraps := PackedVector3Array()
+	wraps.append(Vector3(0, 0.055, 0))
+	wraps.append(Vector3(0.019, -0.025, 0))
+	for i in range(81):
+		var f := float(i) / 80.0
+		var a := TAU * 5.0 * f
+		wraps.append(Vector3(cos(a) * 0.019, -0.045 - f * 0.13, sin(a) * 0.019))
+	wraps.append(Vector3(0.09, -0.23, 0))
+	tube_path(knot, wraps, 0.0035, line_material)
 	return knot
 
 static func create_swivel(parent: Node3D, origin: Vector3, scale_factor: float, metal: Material) -> Node3D:
@@ -140,7 +154,8 @@ static func create_sinker(parent: Node3D, origin: Vector3, scale_factor: float, 
 		body_node.scale = Vector3(0.075, 0.18, 0.075)
 	else:
 		body_node.scale = Vector3(0.11, 0.15, 0.11)
-	rod_between(weight, Vector3(0.0, 0.10, 0.0), Vector3(0.0, 0.15, 0.0), 0.012, 0.006, eye_material, 8)
+	rod_between(weight, Vector3(0.0, 0.04, 0.0), Vector3(0.0, 0.085, 0.0), 0.012, 0.006, eye_material, 8)
+	ring(weight, Vector3(0, 0.10, 0), 0.018, 0.004, eye_material)
 	return weight
 
 static func create_float(parent: Node3D, origin: Vector3, scale_factor: float, style: int, body_material: Material, red: Material, yellow: Material) -> Node3D:
@@ -159,9 +174,10 @@ static func create_float(parent: Node3D, origin: Vector3, scale_factor: float, s
 		body_node.scale = Vector3(0.09, 0.15, 0.09)
 	else:
 		body_node.scale = Vector3(0.035, 0.13, 0.035)
-	rod_between(bobber, Vector3(0.0, 0.12, 0.0), Vector3(0.0, 0.35, 0.0), 0.012, 0.006, red, 10)
+	rod_between(bobber, Vector3(0.0, 0.055, 0.0), Vector3(0.0, 0.35, 0.0), 0.012, 0.006, red, 10)
 	rod_between(bobber, Vector3(0.0, 0.35, 0.0), Vector3(0.0, 0.55, 0.0), 0.006, 0.003, yellow, 8)
-	rod_between(bobber, Vector3(0.0, -0.12, 0.0), Vector3(0.0, -0.25, 0.0), 0.008, 0.004, body_material, 8)
+	rod_between(bobber, Vector3(0.0, -0.055, 0.0), Vector3(0.0, -0.25, 0.0), 0.008, 0.004, body_material, 8)
+	ring(bobber, Vector3(0, -0.251, 0), 0.012, 0.003, yellow)
 	return bobber
 
 static func create_bait(parent: Node3D, origin: Vector3, scale_factor: float, bait_material: Material) -> Node3D:

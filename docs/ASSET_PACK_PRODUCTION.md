@@ -1,6 +1,6 @@
 # GALATAMA Asset Pack — Batch 1: Fishing Equipment
 
-**Status:** First cohesive procedural asset batch implemented; visual/runtime acceptance still pending Godot Editor and browser/device inspection.  
+**Status:** Procedural asset batch implemented; headless and Web export checks passed; rendered visual/device acceptance pending.  
 **Engine:** Godot 4.8, GL Compatibility  
 **Asset pipeline:** Native GDScript, Godot primitive/procedural meshes and StandardMaterial3D. No Blender or external DCC model files.
 
@@ -53,21 +53,26 @@ Inspect:
 5. Differences among sinker and float variants.
 6. Net mesh appearance and mobile frame rate.
 
-## Verification status
+## Verification status — Batch 1 inspection checkpoint (2027-01-01)
 
-- Source files committed to the feature branch and fetched back from GitHub.
-- Godot import, parser, runtime, rendered visual, Web export and physical HP checks must be recorded only after they are actually run.
-- This batch's latest close-up detail additions have not yet been run through Godot 4.8 in an editor/runtime in this work session. Do not mark them as passed until verified.
-- A headless parse check alone is not a substitute for browser rendering or physical-device review.
+- Baseline source: `049b81fd6ac000b7e80f33bc695d6eaad8c012d9` on `codex/architecture-refactor`.
+- Godot 4.8.stable.official: headless import, parser and showcase runtime passed without reported errors.
+- `godot --headless --path . --script res://tests/check_tackle_showcase.gd`: 18 configurations, zero failures. Verifies nonempty mesh sets, finite transforms/bounds, selection, zoom, orbit and current camera; it does not establish visual quality.
+- Main menu and training scene headless startup passed. Gameplay scripts, project settings, gameplay scene and production workflow unchanged.
+- Isolated single-thread Web release export passed. The preview copy uses the showcase as main scene, touch-to-mouse emulation for buttons, and no gameplay fullscreen/PWA overlay; the repository project settings are unchanged.
+- Local browser opened the exported HTML and displayed Godot’s explicit missing WebGL2 error; rendering and physical HP performance require a WebGL2-capable browser or native graphics runtime. Headless checks are not equivalent to rendered QA or final visual acceptance.
+
+## Inspection improvements
+
+- Shared rod guide centers and line path; corrected torus plane/radius, aligned reel spool and connected stem, bail and handle; net handle connects to rim.
+- Smooth close-up hook curve, tapered point, connected barb, continuous helical knot, corrected float/sinker connections and contrasting material finishes.
+- Single interactive showcase with ten categories, eighteen configurations, automatic camera fit, orbit, zoom and reset. No dependency on fishing simulation.
 
 ## Integration safety
 
 Do not connect this showcase to `training.gd` or change `fishing_sim.gd`, gameplay tuning, casting, bite detection, hooking, fight, drag, line wear, landing, audio or haptics in this asset batch. Integration begins only after visual approval and a separate regression-tested integration batch.
 
-## Next work within Batch 1
+## Remaining acceptance checks
 
-1. Run Godot 4.8 import/parser and open the showcase.
-2. Fix geometry, orientation, scale and material issues observed in the actual renderer.
-3. Refine the knot and line threading through guide rings.
-4. Check close-up readability and mobile performance.
-5. Publish one milestone Development Preview after the full batch passes its available checks.
+1. Inspect actual WebGL2 rendering of all 18 configurations and physical mobile performance.
+2. Obtain visual approval before integrating any assets into gameplay.

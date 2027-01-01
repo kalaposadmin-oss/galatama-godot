@@ -10,6 +10,11 @@ const GOLD := Color(0.78, 0.55, 0.22)
 const FLOAT_RED := Color(0.92, 0.13, 0.075)
 const FLOAT_YELLOW := Color(0.98, 0.77, 0.12)
 const FLOAT_GREEN := Color(0.12, 0.31, 0.19)
+const GUIDE_X := [-0.62, -0.08, 0.48, 0.98, 1.40, 1.70, 1.89, 2.00]
+
+static func guide_center(i: int) -> Vector3:
+	var fraction := float(i) / float(GUIDE_X.size() - 1)
+	return Vector3(GUIDE_X[i], -lerpf(0.145, 0.035, fraction), 0.0)
 
 static func material(color: Color, metallic: float = 0.0, roughness: float = 0.55) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -46,19 +51,19 @@ static func cylinder_between(parent: Node3D, a: Vector3, b: Vector3, radius_a: f
 	mesh.top_radius = radius_b
 	mesh.height = direction.length()
 	mesh.radial_segments = sides
-	mesh.rings = 2
+	mesh.rings = 1
 	var node := mesh_node(parent, mesh, mat, (a + b) * 0.5)
 	node.quaternion = Quaternion(Vector3.UP, direction.normalized())
 	return node
 
 static func torus(parent: Node3D, position: Vector3, major_radius: float, minor_radius: float, mat: Material, axis: Vector3 = Vector3.FORWARD) -> MeshInstance3D:
 	var mesh := TorusMesh.new()
-	mesh.inner_radius = major_radius
+	mesh.inner_radius = maxf(0.0001, major_radius - minor_radius)
 	mesh.outer_radius = major_radius + minor_radius
 	mesh.rings = 32
 	mesh.ring_segments = 10
 	var node := mesh_node(parent, mesh, mat, position)
-	node.quaternion = Quaternion(Vector3.FORWARD, axis.normalized())
+	node.quaternion = Quaternion(Vector3.UP, axis.normalized())
 	return node
 
 static func path_tubes(parent: Node3D, points: PackedVector3Array, radius: float, mat: Material, sides: int = 8) -> void:
@@ -91,51 +96,50 @@ static func make_rod(parent: Node3D, mats: Dictionary) -> Node3D:
 	cylinder_between(rod, Vector3(-1.12, 0.0, 0.0), Vector3(-1.08, 0.0, 0.0), 0.058, 0.058, mats.gold, 20)
 	cylinder_between(rod, Vector3(-0.88, 0.0, 0.0), Vector3(-0.84, 0.0, 0.0), 0.050, 0.050, mats.gold, 20)
 	# Guide feet and guide rings; large-to-small progression toward the tip.
-	var guide_x := [-1.32, -0.72, -0.12, 0.48, 0.98, 1.40, 1.70, 1.89, 2.00]
+	var guide_x := GUIDE_X
 	for i in range(guide_x.size()):
 		var x: float = guide_x[i]
-		var radius := lerpf(0.040, 0.009, float(i) / float(guide_x.size() - 1))
+		var center := guide_center(i)
 		var guide_radius := lerpf(0.070, 0.018, float(i) / float(guide_x.size() - 1))
 		var foot_z := 0.0
-		cylinder_between(rod, Vector3(x - 0.055, -0.012, foot_z), Vector3(x, -radius - 0.045, foot_z), 0.008, 0.006, mats.metal, 8)
-		cylinder_between(rod, Vector3(x, -radius - 0.045, foot_z), Vector3(x + 0.055, -0.012, foot_z), 0.006, 0.008, mats.metal, 8)
-		torus(rod, Vector3(x, -radius - 0.045, 0.0), guide_radius, maxf(0.0025, guide_radius * 0.13), mats.metal, Vector3.RIGHT)
+		cylinder_between(rod, Vector3(x - 0.055, -0.012, foot_z), center + Vector3.UP * guide_radius, 0.008, 0.006, mats.metal, 8)
+		cylinder_between(rod, center + Vector3.UP * guide_radius, Vector3(x + 0.055, -0.012, foot_z), 0.006, 0.008, mats.metal, 8)
+		torus(rod, center, guide_radius, maxf(0.0025, guide_radius * 0.13), mats.metal, Vector3.RIGHT)
 		cylinder_between(rod, Vector3(x - 0.024, -0.006, 0.0), Vector3(x + 0.024, -0.006, 0.0), 0.006, 0.006, mats.gold, 8)
 	return rod
 
 static func make_reel(parent: Node3D, mats: Dictionary) -> Node3D:
 	var reel := Node3D.new()
 	reel.name = "SpinningReel"
-	reel.position = Vector3(-0.78, -0.29, 0.0)
+	reel.position = Vector3(-0.97, -0.25, 0.0)
 	parent.add_child(reel)
-	# Reel stem and frame.
-	cylinder_between(reel, Vector3(0.0, 0.10, 0.0), Vector3(0.0, 0.27, 0.0), 0.026, 0.021, mats.metal, 14)
-	cylinder_between(reel, Vector3(0.0, 0.25, 0.0), Vector3(0.20, 0.31, 0.0), 0.021, 0.018, mats.metal, 14)
-	sphere(reel, Vector3(0.0, -0.02, 0.0), Vector3(0.25, 0.20, 0.19), mats.carbon)
-	# Spool axis runs across Z; spool core and flared lips.
-	cylinder_between(reel, Vector3(0.0, -0.08, -0.20), Vector3(0.0, -0.08, 0.20), 0.095, 0.095, mats.metal, 24)
-	cylinder_between(reel, Vector3(0.0, -0.08, -0.16), Vector3(0.0, -0.08, 0.16), 0.125, 0.125, mats.spool, 24)
-	cylinder_between(reel, Vector3(0.0, -0.08, -0.205), Vector3(0.0, -0.08, -0.175), 0.158, 0.158, mats.gold, 28)
-	cylinder_between(reel, Vector3(0.0, -0.08, 0.175), Vector3(0.0, -0.08, 0.205), 0.158, 0.158, mats.gold, 28)
-	# Fine line wraps on spool.
-	for i in range(7):
-		var z := lerpf(-0.145, 0.145, float(i) / 6.0)
-		torus(reel, Vector3(0.0, -0.08, z), 0.124, 0.0028, mats.line, Vector3.FORWARD)
-	# Bail wire arc and rotor arms.
-	var bail_points := PackedVector3Array([
-		Vector3(-0.115, 0.035, -0.19), Vector3(-0.19, 0.08, -0.12),
-		Vector3(-0.22, 0.10, 0.0), Vector3(-0.19, 0.08, 0.12),
-		Vector3(-0.115, 0.035, 0.19)
-	])
-	path_tubes(reel, bail_points, 0.009, mats.metal, 8)
-	cylinder_between(reel, Vector3(-0.115, 0.035, -0.19), Vector3(0.0, -0.02, -0.12), 0.014, 0.011, mats.metal, 10)
-	cylinder_between(reel, Vector3(-0.115, 0.035, 0.19), Vector3(0.0, -0.02, 0.12), 0.014, 0.011, mats.metal, 10)
-	# Drag knob and crank handle.
-	cylinder_between(reel, Vector3(0.0, -0.08, 0.20), Vector3(0.0, -0.08, 0.255), 0.055, 0.043, mats.carbon, 18)
-	torus(reel, Vector3(0.0, -0.08, 0.254), 0.035, 0.006, mats.gold, Vector3.FORWARD)
-	cylinder_between(reel, Vector3(0.14, -0.04, 0.0), Vector3(0.25, -0.12, 0.0), 0.018, 0.016, mats.metal, 12)
-	cylinder_between(reel, Vector3(0.25, -0.12, 0.0), Vector3(0.32, -0.12, 0.0), 0.019, 0.019, mats.metal, 12)
-	sphere(reel, Vector3(0.35, -0.12, 0.0), Vector3(0.14, 0.055, 0.06), mats.grip, 20)
+	cylinder_between(reel, Vector3(-0.15, 0.22, 0), Vector3(0.12, 0.22, 0), 0.025, 0.025, mats.metal, 16)
+	cylinder_between(reel, Vector3(-0.06, 0.22, 0), Vector3(-0.12, 0.025, 0), 0.030, 0.041, mats.metal, 16)
+	sphere(reel, Vector3(-0.14, -0.045, 0), Vector3(0.32, 0.25, 0.23), mats.carbon)
+	# Spinning spool faces the rod tip (+X), handle turns about Z.
+	cylinder_between(reel, Vector3(-0.02, -0.045, 0), Vector3(0.24, -0.045, 0), 0.075, 0.075, mats.metal, 24)
+	cylinder_between(reel, Vector3(0.08, -0.045, 0), Vector3(0.24, -0.045, 0), 0.106, 0.106, mats.spool, 24)
+	for i in range(12):
+		var x := lerpf(0.092, 0.228, float(i) / 11.0)
+		torus(reel, Vector3(x, -0.045, 0), 0.108, 0.002, mats.line, Vector3.RIGHT)
+	cylinder_between(reel, Vector3(0.065, -0.045, 0), Vector3(0.085, -0.045, 0), 0.145, 0.145, mats.gold, 28)
+	cylinder_between(reel, Vector3(0.24, -0.045, 0), Vector3(0.26, -0.045, 0), 0.145, 0.145, mats.gold, 28)
+	cylinder_between(reel, Vector3(0.26, -0.045, 0), Vector3(0.30, -0.045, 0), 0.069, 0.048, mats.carbon, 18)
+	for i in range(8):
+		var a := TAU * float(i) / 8.0
+		var radial := Vector3(0, cos(a), sin(a)) * 0.051
+		cylinder_between(reel, Vector3(0.27, -0.045, 0) + radial, Vector3(0.295, -0.045, 0) + radial, 0.006, 0.006, mats.metal, 6)
+	var bail := PackedVector3Array()
+	for i in range(25):
+		var a := PI * float(i) / 24.0
+		bail.append(Vector3(0.145 + 0.11 * sin(a), -0.045 + 0.19 * sin(a), 0.18 * cos(a)))
+	path_tubes(reel, bail, 0.008, mats.metal, 8)
+	cylinder_between(reel, Vector3(0.00, -0.045, 0.10), bail[0], 0.024, 0.015, mats.metal, 12)
+	cylinder_between(reel, Vector3(0.00, -0.045, -0.10), bail[bail.size()-1], 0.024, 0.015, mats.metal, 12)
+	cylinder_between(reel, Vector3(-0.14, -0.045, 0.07), Vector3(-0.14, -0.045, 0.19), 0.028, 0.026, mats.metal, 14)
+	cylinder_between(reel, Vector3(-0.14, -0.045, 0.19), Vector3(-0.30, -0.15, 0.19), 0.023, 0.015, mats.metal, 12)
+	cylinder_between(reel, Vector3(-0.30, -0.15, 0.19), Vector3(-0.30, -0.15, 0.25), 0.017, 0.017, mats.metal, 12)
+	sphere(reel, Vector3(-0.30, -0.15, 0.27), Vector3(0.17, 0.075, 0.07), mats.grip, 20)
 	return reel
 
 static func make_hook(parent: Node3D, origin: Vector3, scale_factor: float, metal: Material) -> Node3D:
@@ -186,14 +190,13 @@ static func make_net(parent: Node3D, origin: Vector3, mats: Dictionary) -> Node3
 	parent.add_child(net)
 	var rim := torus(net, Vector3(0.0, 0.0, 0.0), 0.33, 0.018, mats.metal, Vector3.UP)
 	rim.scale = Vector3(1.0, 1.0, 1.22)
-	cylinder_between(net, Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.92, 0.10), 0.026, 0.018, mats.grip, 16)
-	cylinder_between(net, Vector3(0.0, -0.92, 0.10), Vector3(0.0, -1.18, 0.13), 0.020, 0.020, mats.gold, 12)
+	cylinder_between(net, Vector3(-0.33, 0.0, 0.0), Vector3(-1.25, 0.0, 0.0), 0.026, 0.018, mats.grip, 16)
+	cylinder_between(net, Vector3(-1.25, 0.0, 0.0), Vector3(-1.51, 0.0, 0.0), 0.020, 0.020, mats.gold, 12)
 	# Low-poly conical net bag with a real open mesh silhouette.
 	for i in range(20):
 		var angle := TAU * float(i) / 20.0
 		var next_angle := TAU * float(i + 1) / 20.0
 		var rim_point := Vector3(cos(angle) * 0.33, -0.02, sin(angle) * 0.40)
-		var next_point := Vector3(cos(next_angle) * 0.33, -0.02, sin(next_angle) * 0.40)
 		var mid := Vector3(cos(angle) * 0.17, -0.30, sin(angle) * 0.20)
 		var bottom := Vector3(cos(angle) * 0.035, -0.52, sin(angle) * 0.04)
 		path_tubes(net, PackedVector3Array([rim_point, mid, bottom]), 0.0022, mats.net, 5)
@@ -201,14 +204,12 @@ static func make_net(parent: Node3D, origin: Vector3, mats: Dictionary) -> Node3
 		path_tubes(net, PackedVector3Array([bottom, Vector3(cos(next_angle) * 0.035, -0.52, sin(next_angle) * 0.04)]), 0.0022, mats.net, 5)
 	return net
 
-static func create_full_rig() -> Node3D:
-	var root := Node3D.new()
-	root.name = "GalatamaTackleSet"
-	var mats := {
-		"carbon": material(ROD_DARK, 0.68, 0.28),
+static func make_materials() -> Dictionary:
+	return {
+		"carbon": material(ROD_DARK, 0.28, 0.32),
 		"grip": material(GRIP_DARK, 0.0, 0.92),
-		"metal": material(METAL, 0.82, 0.24),
-		"gold": material(GOLD, 0.74, 0.25),
+		"metal": material(METAL.lightened(0.16), 0.52, 0.28),
+		"gold": material(GOLD, 0.45, 0.30),
 		"spool": material(Color(0.18, 0.30, 0.25), 0.45, 0.35),
 		"line": material(Color(0.72, 0.82, 0.70), 0.12, 0.38),
 		"float_base": material(FLOAT_GREEN, 0.05, 0.38),
@@ -218,25 +219,33 @@ static func create_full_rig() -> Node3D:
 		"bait": material(Color(0.52, 0.31, 0.12), 0.0, 0.94),
 		"sinker": material(Color(0.29, 0.31, 0.29), 0.72, 0.34)
 	}
+
+static func create_full_rig() -> Node3D:
+	var root := Node3D.new()
+	root.name = "GalatamaTackleSet"
+	var mats := make_materials()
 	make_rod(root, mats)
 	make_reel(root, mats)
 	# Main line threads through rod guides to float, leader, sinker and hook.
-	var line_points := PackedVector3Array([
-		Vector3(2.02, -0.055, 0.0), Vector3(2.16, -0.12, 0.0),
-		Vector3(2.30, -0.30, 0.0), Vector3(2.48, -0.54, 0.0),
-		Vector3(2.62, -0.82, 0.0), Vector3(2.68, -1.10, 0.0),
-		Vector3(2.69, -1.48, 0.0), Vector3(2.69, -1.72, 0.0)
-	])
-	path_tubes(root, line_points, 0.0035, mats.line, 6)
+	var line_points := PackedVector3Array([Vector3(-0.71, -0.185, 0.0)])
+	for i in range(GUIDE_X.size()):
+		line_points.append(guide_center(i))
+	line_points.append_array(PackedVector3Array([
+		Vector3(2.16, -0.12, 0.0), Vector3(2.30, -0.30, 0.0),
+		Vector3(2.48, -0.54, 0.0), Vector3(2.62, -0.82, 0.0),
+		Vector3(2.68, -1.10, 0.0)
+	]))
+	path_tubes(root, line_points, 0.0035, mats.line, 8)
+	cylinder_between(root, Vector3(2.68, -1.10, 0), Vector3(2.69, -1.48, 0), 0.0025, 0.0025, mats.line, 8)
+	cylinder_between(root, Vector3(2.69, -1.48, 0), Vector3(2.69, -1.63, 0), 0.0025, 0.0025, mats.line, 8)
 	# Small line attachment and float body.
-	make_float(root, Vector3(2.66, -0.82, 0.0), mats)
+	make_float(root, Vector3(2.62, -0.82, 0.0), mats)
 	# Leader and split shot.
-	cylinder_between(root, Vector3(2.69, -1.18, 0.0), Vector3(2.69, -1.40, 0.0), 0.0025, 0.0025, mats.line, 6)
 	make_sinker(root, Vector3(2.69, -1.47, 0.0), mats.sinker)
 	make_hook(root, Vector3(2.69, -1.72, 0.0), 0.78, mats.metal)
 	# Dough/pellet bait sits on the hook bend; it is intentionally a separate swappable node.
 	var bait := sphere(root, Vector3(2.77, -1.83, 0.015), Vector3(0.075, 0.065, 0.065), mats.bait, 18)
 	bait.name = "ReplaceableBait"
 	# Landing net is a separate reusable component displayed beside the rig.
-	make_net(root, Vector3(3.55, -0.05, -0.52), mats)
+	make_net(root, Vector3(3.55, -0.05, -0.85), mats)
 	return root
