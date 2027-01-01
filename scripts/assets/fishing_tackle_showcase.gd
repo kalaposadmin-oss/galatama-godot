@@ -46,8 +46,8 @@ func _ready() -> void:
 	camera.fov = 42.0
 	camera.near = 0.04
 	camera.far = 50.0
-	camera.look_at(Vector3(0.5, -0.45, 0.0), Vector3.UP)
 	add_child(camera)
+	camera.look_at(Vector3(0.5, -0.45, 0.0), Vector3.UP)
 	camera.current = true
 
 	print("GALATAMA asset preview ready: procedural rod, reel, line, hook, float, sinker, bait and landing net.")
