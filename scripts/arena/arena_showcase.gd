@@ -10,8 +10,8 @@ var acc := 0.0
 var hud_acc := 0.0
 var overview := false
 var low := false
-var yaw := 0.0
-var pitch := 0.0
+var yaw := 1.17
+var pitch := -0.10
 var status: Label
 var feed: Label
 var camera_button: Button
@@ -26,7 +26,7 @@ func _ready() -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("#9eafb1")
+	env.environment.background_color = Color("#95b6d5")
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color("#d7ded1")
 	env.environment.ambient_light_energy = 0.9
@@ -43,7 +43,7 @@ func _ready() -> void:
 	anglers.setup(sim.bots.size())
 	camera.fov = 65
 	camera.near = 0.05
-	camera.far = 82.0
+	camera.far = 110.0
 	add_child(camera)
 	camera.current = true
 	build_hud()
@@ -83,8 +83,8 @@ func toggle_quality() -> void:
 
 func toggle_camera() -> void:
 	overview = not overview
-	yaw = 0
-	pitch = 0
+	yaw = 0 if overview else 1.17
+	pitch = 0 if overview else -0.10
 	camera_button.text = "Kembali ke lapak 08" if overview else "Lihat seluruh arena"
 	update_camera()
 

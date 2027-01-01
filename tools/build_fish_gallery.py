@@ -25,7 +25,8 @@ ARENA_FILES = [
     "scripts/arena/arena_anglers.gd",
     "scripts/arena/arena_world.gd",
     "scripts/arena/arena_showcase.gd",
-    "shaders/arena_water.gdshader",
+    "shaders/arena_water.gdshader", "shaders/arena_stone.gdshader",
+    "scripts/arena/angler_mesh.gd", "assets/arena_atlas.webp", "assets/arena_bank.webp",
 ]
 
 def main():
@@ -51,6 +52,8 @@ def main():
             target = project / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / rel, target)
+            if arena and rel.endswith(".webp"):
+                shutil.copyfile(ROOT / (rel + ".import"), project / (rel + ".import"))
         if not arena:
             (project / "tools").mkdir()
             shutil.copyfile(ROOT / "tools/bake_gallery_meshes.gd.txt", project / "tools/bake_gallery_meshes.gd")

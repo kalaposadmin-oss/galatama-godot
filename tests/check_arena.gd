@@ -39,14 +39,14 @@ func _run() -> void:
 	await process_frame
 	scene.set_process(false)
 	scene.anglers.update_bots(scene.sim.bots,scene.camera.position,0.0,true,true)
-	check(scene.anglers.meshes.size()==4,"Instancing batch count")
+	check(scene.anglers.meshes.size()==6,"Instancing batch count")
 	check(scene.anglers.near_count>0 and scene.anglers.far_count>0,"LOD tiers")
 	var instances := 0
 	for mm in scene.anglers.meshes.values():
 		instances += mm.instance_count
 		for i in range(mm.instance_count):
 			check(mm.get_instance_transform(i).is_finite(),"Invalid NPC transform")
-	check(instances==29*22,"Instance budget")
+	check(instances==29*40,"Instance budget")
 	scene.anglers.update_bots(scene.sim.bots,scene.camera.position,0.01,true)
 	check(scene.anglers.updates==0,"LOD rate limiting")
 	scene.toggle_camera()

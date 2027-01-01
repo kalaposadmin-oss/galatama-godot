@@ -1,10 +1,11 @@
 extends Node3D
-## 29 animated NPCs in four shared instanced mesh batches. No per-bot Nodes.
+## 29 animated NPCs in shared instanced mesh batches. No per-bot Nodes.
 const Activity = preload("res://scripts/arena/angler_activity.gd")
 const SKIN := [Color("#b88a65"),Color("#d0a17a"),Color("#997052"),Color("#c59a77")]
 const SHIRTS := [Color("#345d61"),Color("#8f754c"),Color("#596a46"),Color("#a26550"),Color("#495865"),Color("#b7b09a"),Color("#4c5552")]
 const DARK := Color("#35413f")
-const PARTS := {"ball": 6, "box": 3, "tube": 11, "ring": 2}
+const Body = preload("res://scripts/arena/angler_mesh.gd")
+const PARTS := {"ball": 17, "box": 2, "tube": 16, "ring": 3, "head":1, "jersey":1}
 var meshes: Dictionary = {}
 var last_update: PackedFloat32Array
 var updates: int = 0
@@ -29,7 +30,7 @@ func setup(count: int) -> void:
 	ring.outer_radius = 0.5
 	ring.rings = 12
 	ring.ring_segments = 4
-	var shapes := {"ball":ball,"box":box,"tube":tube,"ring":ring}
+	var shapes := {"ball":ball,"box":box,"tube":tube,"ring":ring,"head":Body.build(true),"jersey":Body.build(false)}
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 0.95
@@ -43,7 +44,13 @@ func setup(count: int) -> void:
 		mm.custom_aabb = AABB(Vector3(-22,-0.5,-15),Vector3(44,7,30))
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm
-		inst.material_override = material
+		if kind in ["head","jersey"]:
+			var fabric := material.duplicate() as StandardMaterial3D
+			fabric.albedo_texture = preload("res://assets/arena_atlas.webp")
+			fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
+			inst.material_override = fabric
+		else:
+			inst.material_override = material
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
 		meshes[kind] = mm
@@ -87,7 +94,7 @@ func pose(i: int, bot: Dictionary, now: float) -> void:
 	var p := Activity.slot_position(bot.slot)
 	var facing := Activity.facing(bot.slot)
 	var state: int = bot.state
-	var progress := clampf(bot.elapsed/bot.duration,0,1)
+	var progress := clampf((bot.elapsed+fmod(now,0.20))/bot.duration,0,1)
 	var idle := sin(now*1.5+bot.phase)
 	var standing: float = 0.0
 	var aim: float = 0.12+idle*0.025
@@ -116,31 +123,61 @@ func pose(i: int, bot: Dictionary, now: float) -> void:
 	var skin: Color = SKIN[bot.slot%SKIN.size()]
 	var shirt: Color = SHIRTS[bot.slot%SHIRTS.size()]
 	var pants := Color("#454c4c").lerp(Color("#72736b"),float(bot.slot%3)/3.0)
-	var root := p+Vector3(0,0.0,-facing*0.23)
-	var hip := root+Vector3(swing*0.1,0.53+standing,0)
-	var chest := hip+Vector3(swing*0.2,0.38,facing*0.06)
-	var head := chest+Vector3(0,0.33,facing*0.025)
-	put("ball",i,0,chest,Vector3(0.47,0.63,0.31),shirt)
-	put("ball",i,1,head,Vector3(0.25,0.29,0.25),skin)
-	put("ball",i,2,head+Vector3(0,0.10,-facing*0.02),Vector3(0.28,0.13,0.29),DARK)
-	put("box",i,0,head+Vector3(0,0.10,facing*0.135),Vector3(0.24,0.026,0.16),DARK)
-	put("box",i,1,hip,Vector3(0.37,0.23,0.29),pants)
+	var front := Vector3(0,0,facing)
+	var turn := Basis(Vector3.UP,PI if facing < 0 else 0.0)
+	var root := p-front*.35
+	var hip := root+Vector3(0,.63+standing,0)
+	var lean := .19+.025*idle
+	if state == Activity.Activity.BAIT:
+		lean = .46
+	elif state == Activity.Activity.FIGHT:
+		lean = -.06+sin(now*3.8+bot.phase)*.095
+	var body_basis := turn*Basis(Vector3.RIGHT,lean)
+	var chest := hip+body_basis.y*.285+Vector3(swing*.21,0,0)
+	var neck := chest+body_basis.y*.26
+	var head := neck+Vector3.UP*.13+front*.024
+	var head_basis := turn*Basis(Vector3.UP,swing*.65)*Basis(Vector3.RIGHT,lean*.55)
+	put("jersey",i,0,chest,Vector3(1.0+.04*(bot.slot%4),1,1),Color.WHITE.lerp(shirt,.25),body_basis)
+	put("head",i,0,head,Vector3.ONE,Color.WHITE,head_basis)
+	segment(i,11,neck-Vector3.UP*.08,head-Vector3.UP*.053-front*.018,.112,skin)
+	var cap := DARK.lerp(shirt,.7)
+	put("ball",i,0,head+head_basis.y*.091,Vector3(.194,.109,.225),cap,head_basis)
+	put("ball",i,1,head+head_basis.y*.055+head_basis.z*.112,Vector3(.19,.018,.14),cap,head_basis)
+	put("ball",i,2,hip,Vector3(.38,.226,.32),pants)
+	var grip := chest+Vector3(-.075+swing*.65,.005+sin(aim)*.19,0)+front*.42
+	var dir := Vector3(swing*.42,sin(aim),facing*cos(aim)).normalized()
+	var reel := grip-dir*.085-Vector3.UP*.085
 	for j in range(2):
-		var s := -1.0 if j==0 else 1.0
-		var knee := root+Vector3(s*0.14,0.40+standing*0.50,facing*(0.26-standing*0.25))
-		var foot := root+Vector3(s*0.14,0.14,facing*0.34)
-		segment(i,j*2,hip+Vector3(s*0.14,-0.04,0),knee,0.16,pants)
-		segment(i,j*2+1,knee,foot,0.14,pants)
-		put("ball",i,j+3,foot+Vector3(0,-0.02,facing*0.05),Vector3(0.17,0.13,0.29),DARK)
-		var shoulder := chest+Vector3(s*0.22,0.15,0)
-		var grip := chest+Vector3(swing+s*0.14,-0.05+sin(aim)*0.18,facing*0.38)
-		var elbow := shoulder.lerp(grip,0.5)+Vector3(s*0.10,-0.12,-facing*0.04)
-		segment(i,4+j*2,shoulder,elbow,0.12,shirt)
-		segment(i,5+j*2,elbow,grip,0.085,skin)
-	var grip := chest+Vector3(swing+0.10,-0.05+sin(aim)*0.18,facing*0.40)
-	var dir := Vector3(swing*0.42,sin(aim),facing*cos(aim)).normalized()
+		var side := -1.0 if j==0 else 1.0
+		var knee := root+Vector3(side*.158,.585+standing*.24,0)+front*(.415-standing*.43)
+		var foot := root+Vector3(side*.18,.211,0)+front*.355
+		var thigh := hip+Vector3(side*.099,0,0)
+		segment(i,j*2,thigh,knee,.19,pants)
+		segment(i,j*2+1,knee,foot,.145,pants)
+		put("ball",i,j+3,foot+front*.065,Vector3(.147,.144,.277),DARK)
+		put("ball",i,j+6,knee,Vector3(.185,.185,.194),pants)
+		put("ball",i,j+8,foot+front*.066-Vector3.UP*.041,Vector3(.142,.047,.275),Color("#706653"))
+		var shoulder := chest+body_basis.y*.147+Vector3(side*.183,0,0)
+		var hand := grip+dir*.055 if j==0 else reel+Vector3(.064,0,0)
+		if state == Activity.Activity.FIGHT and j==1:
+			hand += Vector3.UP*.039*sin(now*11)+front*.039*cos(now*11)
+		var elbow := shoulder.lerp(hand,.49)+Vector3(side*.091,-.172,0)
+		segment(i,4+j*2,shoulder,elbow,.131,Color("#214860"))
+		segment(i,5+j*2,elbow,hand,.092,Color("#19354a"))
+		put("ball",i,10+j,shoulder,Vector3(.146,.145,.147),Color("#204a61"))
+		put("ball",i,12+j,elbow,Vector3(.123,.128,.123),Color("#21445b"))
+		put("ball",i,14+j,hand,Vector3(.087,.095,.131),skin,turn)
+		segment(i,12+j,elbow.lerp(hand,.78),elbow.lerp(hand,.85),.099,Color("#d7b16c"))
 	var tip := grip+dir*2.30
-	segment(i,8,grip-dir*0.20,tip,0.023,Color("#353c30"))
+	var mid := grip+dir*1.18
+	if state == Activity.Activity.FIGHT:
+		tip.y -= .27+.085*sin(now*4)
+	segment(i,8,grip-dir*.265,mid,.022,Color("#202a2c"))
+	segment(i,14,mid,tip,.012,Color("#263438"))
+	segment(i,15,grip-dir*.21,grip+dir*.135,.04,Color("#694531"))
+	put("box",i,0,reel+Vector3.UP*.04,Vector3(.032,.096,.034),Color("#272a27"))
+	put("box",i,1,reel,Vector3(.076,.058,.098),Color("#a38347"))
+	put("ring",i,2,reel+front*.04,Vector3(.088,.12,.088),Color("#daba75"),Basis(Vector3.RIGHT,PI/2))
 	var target := p+Vector3(swing*0.7,0.04,facing*4.0)
 	if state == Activity.Activity.CAST:
 		target = tip.lerp(target,progress)
@@ -155,7 +192,7 @@ func pose(i: int, bot: Dictionary, now: float) -> void:
 		size = Vector3.ONE*0.0001
 	put("ball",i,5,target,size,Color("#9caa8d"))
 	var float_size := Vector3(0.055,0.13,0.055) if state in [Activity.Activity.WAIT,Activity.Activity.STRIKE,Activity.Activity.FIGHT] else Vector3.ONE*0.0001
-	put("box",i,2,target,float_size,Color("#df8146"))
+	put("ball",i,16,target,float_size,Color("#df8146"))
 
 	var active_ripple := state in [Activity.Activity.STRIKE,Activity.Activity.FIGHT]
 	var ripple_size := (0.25+fmod(now*0.6+bot.phase,0.65)) if active_ripple else 0.0001
