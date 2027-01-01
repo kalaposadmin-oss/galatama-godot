@@ -99,3 +99,10 @@ PWA tidak mengurangi waktu unduhan kunjungan pertama; cache membantu kunjungan b
 - Setelan Godot, kontrol dan batas perubahan v0.0.7 dijaga di dokumen performa yang sama.
 - Live preview: https://kalaposadmin-oss.github.io/galatama-godot/ (GitHub Pages otomatis setelah push ke main).
 - Workflow export dan deploy yang berhasil diverifikasi untuk checkpoint v0.0.7.
+
+
+## Haptic feedback v0.0.8
+
+Game memberi pulsa kecil saat ikan mencicipi umpan, pola lebih tegas saat kambangan memberi tanda mantap, dan getar konfirmasi setelah sentakan berhasil mengaitkan ikan. Getar bisa dinonaktifkan melalui menu jeda. Browser atau perangkat yang tidak mendukung haptic tetap dapat dimainkan dengan tanda visual dan audio.
+
+Detail implementasi dan setelan tersimpan di [docs/PERFORMANCE_v0.0.3.md](docs/PERFORMANCE_v0.0.3.md).
