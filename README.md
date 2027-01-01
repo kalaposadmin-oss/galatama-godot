@@ -118,3 +118,7 @@ Weight influence on fish power increased from .47 to .72; final surge duration v
 ## Checkpoint v0.0.11 — line risk calibration
 
 Wear from simultaneous reel and drag is scaled by smoothstep(3.8,12.5,tension); worn line fails only under load above 5.0. Overload break threshold and slack rules unchanged. Danger haptic on high tension or worn line under load, with hysteresis and existing cooldown. No render changes. Statistical balance and build still require verification.
+
+## Checkpoint v0.0.12 — casting and landing polish
+
+Cast follow-through, line sway, camera response and float settling scale with cast power. Fish seats into net for .70 seconds before lift, with swim animation fading as lifted. Existing ballistic trajectory, splash shader, bite and fight rules, and render budget retained. Splash shader itself unchanged. Build and mobile visual playtest pending.
