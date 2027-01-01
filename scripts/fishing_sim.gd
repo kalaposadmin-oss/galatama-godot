@@ -501,7 +501,8 @@ func update_fight(dt: float) -> void:
 	stamina = clampf(stamina + dt*(.013*(1-clampf(load*2,0,1)) - burn), .04, 1.0)
 	var wrong_work := reel_rate*payout_rate
 	# Friction at the guide/knot under load is cumulative, with a small safety margin.
-	line_wear = clampf(line_wear + dt*(wrong_work*.33 + maxf(0.0,tension-9.4)*.032),0,1.3)
+	var stress := smoothstep(3.8, BREAK_LOAD, tension)
+	line_wear = clampf(line_wear + dt*(wrong_work*.33*stress + maxf(0.0,tension-9.4)*.032),0,1.3)
 	burden = lerpf(burden,tension+payout_rate*.7+maxf(0.0,radial_speed)*.35,minf(dt*1.3,1.0))
 	if tension>1.0 and tension<8.0:
 		safe_seconds += dt
@@ -518,7 +519,7 @@ func update_fight(dt: float) -> void:
 	float_tilt = Vector2(radial.z*.8,-radial.x*.8)
 	if break_time>.46:
 		fail("Senar putus karena beban berlebihan.","Longgarkan drag dan lepas reel ketika ikan lari.")
-	elif line_wear>=1.0:
+	elif line_wear>=1.0 and tension>5.0:
 		fail("Senar aus karena tekanan berulang.","Saat drag melepas senar, berhenti menggulung.")
 	elif slack_time > 3.8+hook_quality*1.4:
 		fail("Kail terlepas. Senar terlalu lama kendur.","Gulung ketika ikan berenang mendekat.")
