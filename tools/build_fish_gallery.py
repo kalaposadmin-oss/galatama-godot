@@ -124,6 +124,9 @@ def main():
     shell = shell.replace("console.error(err);", "clearTimeout(galleryLoadingTimer);\n\t\tconsole.error(err);")
     if "}), galleryLoadingDeadline]" not in shell:
         raise RuntimeError("Godot start shell changed")
+    if arena:
+        from arena_shell import bundle_arena
+        shell = bundle_arena(shell, dest)
     html.write_text(shell)
     files = {p.name:p.stat().st_size for p in dest.iterdir() if p.is_file()}
     (dest / "build-manifest.json").write_text(json.dumps({"godot": version.strip(), "files":files,
