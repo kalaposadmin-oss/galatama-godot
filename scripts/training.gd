@@ -49,6 +49,9 @@ var space_reel := false
 var sound_on := true
 var haptics_enabled := true
 var last_taste_pulse := -1
+var fight_pulse_at := -100.0
+var previous_payout := false
+var previous_fight_move := ""
 var sound_player: AudioStreamPlayer
 var splash_sound: AudioStreamWAV
 var click_sound: AudioStreamWAV
@@ -511,6 +514,20 @@ func _physics_process(dt: float) -> void:
 		sim.reel=maxf(touch_reel,1.0 if space_reel else 0.0)
 		touch_reel=move_toward(touch_reel,0,dt*3.5)
 	sim.step(dt)
+	if sim.phase == "fight":
+		if sim.fight_elapsed > .25 and sim.clock - fight_pulse_at > .65:
+			if sim.payout and not previous_payout:
+				trigger_haptic("drag")
+				fight_pulse_at = sim.clock
+			elif sim.fight_mode != previous_fight_move and sim.fight_mode in ["run","side","dive"] and sim.tension > 2.0:
+				trigger_haptic("heavy_pull" if sim.fish_weight > 1.0 else "pull")
+				fight_pulse_at = sim.clock
+		previous_payout = sim.payout
+		previous_fight_move = sim.fight_mode
+	else:
+		previous_payout = false
+		previous_fight_move = ""
+		fight_pulse_at = sim.clock
 	if sim.phase == "taste":
 		for i in range(sim.taste_centers.size()):
 			var nibble_time: float = sim.taste_centers[i]
@@ -819,11 +836,20 @@ func trigger_haptic(kind: String) -> void:
 		duration = 40
 	elif kind == "hook":
 		duration = 34
+	if kind == "drag":
+		duration = 36
+	elif kind == "pull":
+		duration = 25
+	elif kind == "heavy_pull":
+		duration = 55
 	if OS.has_feature("web"):
 		# Browser Vibration API is best effort and may be unavailable or blocked.
 		match kind:
 			"nibble": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(14)")
 			"bite": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate([28,32,48])")
+			"drag": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate([18,24,18])")
+			"pull": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(25)")
+			"heavy_pull": JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(55)")
 			_: JavaScriptBridge.eval("if (navigator.vibrate) navigator.vibrate(34)")
 	elif OS.has_feature("android"):
 		Input.vibrate_handheld(duration, 0.45 if kind == "nibble" else 0.75)
