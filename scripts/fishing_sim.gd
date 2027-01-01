@@ -150,7 +150,7 @@ func update_rod(dt: float) -> void:
 	if phase == "charging":
 		elevation += 0.62 * power
 	if phase == "casting":
-		elevation += 0.78 * exp(-elapsed * 5.5) - 0.30 * sin(minf(elapsed * 8.0, PI))
+		elevation += (0.48 + .48*power) * exp(-elapsed * 6.0) - (0.16+.20*power) * sin(minf(elapsed * 8.0, PI))
 	var target_bend := clampf(tension / BREAK_LOAD, 0, 1.02)
 	if phase in ["casting","charging"]:
 		target_bend += power * 0.24
@@ -400,7 +400,7 @@ func update_wait(dt: float) -> void:
 	var dip := 0.0
 	var drift := water_drift+Vector3(.018*sin(clock*.9),0,.024*cos(clock*.75))
 	if phase=="settle":
-		dip=.075*cos(elapsed*21.0)*exp(-elapsed*4.2)
+		dip=(.045+.065*power)*cos(elapsed*21.0)*exp(-elapsed*4.2)
 		if elapsed>.95:
 			set_phase("wait")
 	elif phase=="wait":
@@ -555,8 +555,8 @@ func step(dt: float) -> void:
 		"fight":
 			update_fight(dt)
 		"landing":
-			var into_net := smoothstep(0.0,.54,elapsed)
-			var lift := smoothstep(.54,2.35,elapsed)
+			var into_net := smoothstep(0.0,.70,elapsed)
+			var lift := smoothstep(.70,2.35,elapsed)
 			net_position = net_start.lerp(Vector3(.13,.65,-.60),lift)
 			fish = landing_start.lerp(net_start+net_heading*.20+Vector3.DOWN*.125,into_net)+(net_position-net_start)
 			fish_heading = fish_heading.lerp(net_heading,minf(dt*5.0,1.0)).normalized()
