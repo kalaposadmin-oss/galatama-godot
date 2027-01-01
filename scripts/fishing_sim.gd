@@ -187,7 +187,7 @@ func pick_profile() -> void:
 	fish_weight = snappedf(rng.randf_range(0.40,1.55) + (rng.randf_range(.0,.46) if rng.randf()<.14 else 0.0), .01)
 	weight_force = sqrt(fish_weight / .85)
 	# Overlapping individual strength makes a light fish capable of a strong run.
-	fish_power = float(profile.power) * rng.randf_range(.83,1.18) * lerpf(1.0,weight_force,.47)
+	fish_power = float(profile.power) * rng.randf_range(.83,1.18) * lerpf(1.0,weight_force,.72)
 	move_bag.clear()
 	final_surge = false
 
@@ -322,7 +322,7 @@ func next_move() -> void:
 	if stamina < .29 and fish.z > -3.7 and not final_surge:
 		final_surge = true
 		begin_move("side")
-		move_duration=.95
+		move_duration=rng.randf_range(.85,1.35)
 		return
 	# Give every run a recovery, and give the player readable opportunities.
 	if fight_mode in ["run","side","dive"]:
@@ -472,7 +472,7 @@ func update_fight(dt: float) -> void:
 	swim_direction = swim_direction.lerp(direction.normalized(),minf(dt*(2.2+effort*1.7),1.0)).normalized()
 	var thrust := (1.0 + 13.0*effort)*fish_power*(.23+.77*stamina)
 	if final_surge and fight_mode=="side" and stamina<.30:
-		thrust *= 1.35
+		thrust *= 1.48
 	var water_resist := -fish_velocity*(1.7 + fish_velocity.length()*.82)
 	var force := swim_direction*thrust - radial*tension + water_resist
 	# Exhausted fish can be guided to the surface while the rod remains under load.
