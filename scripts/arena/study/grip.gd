@@ -55,23 +55,25 @@ static func ring(g:RefCounted, center: Vector3, radius:float, thickness:float, t
 		loop.append(center+Vector3(sin(a),cos(a),0)*radius)
 	g.pipe(loop,thickness,tint,g.METAL,6)
 
-static func tackle() -> ArrayMesh:
+static func tackle(handle_only: bool = false) -> ArrayMesh:
 	var g := Surface.new()
-	g.pipe([Vector3(0,0,-.31),Vector3(0,0,-.21),Vector3(0,0,.115),Vector3(0,0,.7),
-		Vector3(0,0,1.34),Vector3(0,0,1.86)],.006,CARBON,g.PLAIN,14,[.013,.012,.008,.006,.0035,.00165])
+	if not handle_only:
+		g.pipe([Vector3(0,0,-.31),Vector3(0,0,-.21),Vector3(0,0,.115),Vector3(0,0,.7),
+			Vector3(0,0,1.34),Vector3(0,0,1.86)],.006,CARBON,g.PLAIN,14,[.013,.012,.008,.006,.0035,.00165])
 	g.pipe([Vector3(0,0,-.314),Vector3(0,0,-.302),Vector3(0,0,-.147)],.018,EVA,g.FABRIC,18,[.017,.02,.016])
 	g.pipe([Vector3(0,0,-.124),Vector3(0,0,.058),Vector3(0,0,.107)],.017,EVA,g.FABRIC,18,[.0175,.016,.011])
 	for z in [-.302,-.149,-.118,.063,.108]:
 		ring(g,Vector3(0,0,z),.017 if z<0 else (.015 if z<.1 else .010),.0018,GOLD)
-	var previous := Vector3(.0,-.061,.033)
-	for i in 7:
-		var z: float = [.39,.77,1.1,1.37,1.59,1.75,1.86][i]
-		var radius: float = [.015,.012,.009,.007,.006,.005,.004][i]
-		var guide := Vector3(0,-radius*2,z)
-		g.pipe([Vector3(0,0,z-.025),guide+Vector3.UP*radius,Vector3(0,0,z)],.0014,STEEL,g.METAL,5)
-		ring(g,guide,radius,.0013,STEEL,12)
-		g.pipe([previous,guide],.00055,LINE,g.PLAIN,4)
-		previous = guide
+	if not handle_only:
+		var previous := Vector3(.0,-.061,.033)
+		for i in 7:
+			var z: float = [.39,.77,1.1,1.37,1.59,1.75,1.86][i]
+			var radius: float = [.015,.012,.009,.007,.006,.005,.004][i]
+			var guide := Vector3(0,-radius*2,z)
+			g.pipe([Vector3(0,0,z-.025),guide+Vector3.UP*radius,Vector3(0,0,z)],.0014,STEEL,g.METAL,5)
+			ring(g,guide,radius,.0013,STEEL,12)
+			g.pipe([previous,guide],.00055,LINE,g.PLAIN,4)
+			previous = guide
 	g.pipe([Vector3(0,-.009,-.073),Vector3(0,-.035,-.071),SPINDLE],.01,STEEL,g.METAL,12,[.011,.008,.016])
 	g.oval(SPINDLE,Vector3(.035,.037,.054),CARBON,g.METAL,22)
 	g.pipe([SPINDLE,SPINDLE+Vector3(0,0,.068)],.021,STEEL,g.METAL,18)

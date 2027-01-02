@@ -97,13 +97,16 @@ func pose(seconds: float) -> void:
 
 ## Two-link IK. Elbow pole keeps forearms out of the knees during crank rotation.
 func solve_arm(i: int, shoulder: Vector3, wrist: Vector3, side: float) -> void:
-	var v := wrist-shoulder
-	var distance := v.length()
-	var along := (ARM*ARM-FORE*FORE+distance*distance)/maxf(2.*distance,.00001)
-	var pole := Vector3(side*.57,-1,-.55).slide(v.normalized()).normalized()
-	var elbow := shoulder+v.normalized()*along+pole*sqrt(maxf(0.,ARM*ARM-along*along))
+	var elbow := elbow_for(shoulder,wrist,side)
 	parts["Upper%d"%i].transform = sleeve_frame(shoulder,elbow,side)
 	parts["Lower%d"%i].transform = sleeve_frame(elbow,wrist,side)
+
+static func elbow_for(shoulder: Vector3, wrist: Vector3, side: float) -> Vector3:
+	var v := wrist-shoulder
+	var distance := v.length()
+	var along := clampf((ARM*ARM-FORE*FORE+distance*distance)/maxf(2.*distance,.00001),-ARM,ARM)
+	var pole := Vector3(side*.57,-1,-.55).slide(v.normalized()).normalized()
+	return shoulder+v.normalized()*along+pole*sqrt(maxf(0.,ARM*ARM-along*along))
 
 static func sleeve_frame(start: Vector3, end: Vector3, side: float) -> Transform3D:
 	var axis := (end-start).normalized()
