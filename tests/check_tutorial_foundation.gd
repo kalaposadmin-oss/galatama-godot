@@ -48,6 +48,9 @@ func run() -> void:
 	check(loaded.begin("lele") == OK, "Lele progress API")
 	for mission in Catalog.find("lele").missions:
 		check(loaded.complete_mission("lele",mission) == OK, "Lele mission API")
+	check(loaded.finish("lele",20) != OK, "Lele requires challenge catches")
+	for i in range(5):
+		check(loaded.record_challenge_catch("lele",20) == OK, "Lele challenge catch")
 	check(loaded.finish("lele",20) == OK and loaded.is_unlocked("bawal"), "Bawal unlock independent of score")
 	check(Progress.new(path).status("nila") == "completed", "Completed state persisted")
 	var future := path + ".future"
