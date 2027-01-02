@@ -106,6 +106,9 @@ func configure_lele(slot: int, rig_length: float) -> void:
 	lele_slot = clampi(slot, 0, LeleBehavior.PROFILES.size()-1)
 	lele_rig_length = clampf(rig_length, .5, 2.5)
 
+func fight_floor() -> float:
+	return -PondDepth.depth_at(Vector2(fish.x, -fish.z)) + .10 if lele_slot >= 0 else -1.7
+
 func active_leader() -> float:
 	return lele_rig_length if lele_slot >= 0 else LEADER
 
@@ -333,6 +336,8 @@ func strike() -> void:
 		update_rod(.05)
 		line_length = rod_tip.distance_to(fish) + .025
 		var opening := "side" if profile_id==2 else ("dive" if profile_id==1 else "run")
+		if lele_slot >= 0:
+			opening = String(LeleBehavior.PROFILES[lele_slot].moves[0])
 		if not challenge_profile.is_empty():
 			opening = String(challenge_profile.first_move)
 			var pattern_opening := String(challenge_pattern.get("opening",""))
@@ -393,7 +398,7 @@ func begin_move(mode: String) -> void:
 	# Prevent repetitive attempts to swim beyond pond boundaries.
 	if fish.z < -17.0 and fight_direction.z < 0:
 		fight_direction.z *= -0.3
-	if fish.y < -1.35 and fight_direction.y < 0:
+	if fish.y < (fight_floor() + .35 if lele_slot >= 0 else -1.35) and fight_direction.y < 0:
 		fight_direction.y = .12
 	fight_direction = fight_direction.normalized()
 
@@ -577,7 +582,7 @@ func update_fight(dt: float) -> void:
 	var target_effort := (.59+.41*attack*release) if active_run else (.22 if fight_mode=="toward" else .09)
 	effort = lerpf(effort,target_effort,minf(dt*6,1.0))
 	var direction := fight_direction
-	if fish.y<-1.25 and direction.y<0:
+	if fish.y < (fight_floor() + .45 if lele_slot >= 0 else -1.25) and direction.y<0:
 		direction.y=.10
 	if fish.z<-18.2 and direction.z<0:
 		direction.z=.25
@@ -601,8 +606,9 @@ func update_fight(dt: float) -> void:
 	if fish.z < -19.0 or fish.z > -.65:
 		fish.z=clampf(fish.z,-19.0,-.65)
 		fish_velocity.z=0
-	if fish.y < -1.7 or fish.y > -.08:
-		fish.y=clampf(fish.y,-1.7,-.08)
+	var floor_y := fight_floor()
+	if fish.y < floor_y or fish.y > -.08:
+		fish.y=clampf(fish.y,floor_y,-.08)
 		fish_velocity.y=0
 	# Head follows swimmer intent during a run, line may pull it backwards during rest.
 	var heading := swim_direction if effort>.40 else (fish_velocity.normalized() if fish_velocity.length()>.08 else fish_heading)
