@@ -32,7 +32,7 @@ func _draw() -> void:
 			lesson.Stage.AIM: info = lesson.message + "  Akurasi: %d%% / 80%%" % lesson.accuracy(game.sim.aim)
 			lesson.Stage.CAST: info = "Tahan AYUN / spasi. Lepas saat tenaga mencapai tanda hijau."
 			lesson.Stage.FLOAT: info = "Amati gerak kambangan. Tunggu, jangan buru-buru sentak."
-			lesson.Stage.FIGHT: info = "Gulung saat tarikan reda; arahkan joran dan jaga tegangan."
+			lesson.Stage.FIGHT: info = "Gulung saat tarikan reda. Lepas reel saat ikan lari. Tekan SEROK saat ikan dekat."
 			lesson.Stage.NET: info = "Serok sedang mengangkat ikan."
 			lesson.Stage.ASSISTED: info = "Coba tangkap 1 nila. Bantuan biasa aktif, tanpa freeze."
 			lesson.Stage.CHALLENGE: info = "Tangkapan %d/5. Gunakan teknik yang sudah dipelajari." % lesson.progress.snapshot("nila").challenge_catches
@@ -48,7 +48,7 @@ func _draw() -> void:
 	txt(row,Vector2(368,y),16,WHITE)
 	if frozen:
 		txt("DIJEDA UNTUK BELAJAR",Vector2(368,197),12,MUTED,true)
-		if lesson.frozen in ["strike","net"]:
+		if lesson.frozen=="strike":
 			draw_arc(Vector2(1120,606),81,0,TAU,64,GOLD,4,true)
 		var button := action_rect()
 		panel(button,GOLD,GOLD,12)

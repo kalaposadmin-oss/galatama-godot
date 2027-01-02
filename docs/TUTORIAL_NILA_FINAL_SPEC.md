@@ -347,3 +347,10 @@ pada tindakan penting dan retry per tahap, bukan latihan bebas setelah lempar.
 Ketentuan lama tanpa freeze tetap berlaku untuk latihan terbimbing, tantangan
 dan permainan normal. Lihat [implementasi aktual](TUTORIAL_NILA_GUIDED_LOOP.md)
 untuk ambang awal, checkpoint, evaluasi dan batasan.
+
+### Revisi kontinuitas setelah uji pengguna
+Gabungkan sentak, fight, reel/drag, dan serok menjadi satu bagian panduan live.
+Freeze boleh sebelum sentak pertama untuk menjelaskan sinyal makan, tetapi
+tidak lagi pada awal fight, saat drag bekerja, atau saat serok tersedia.
+Retry checkpoint tetap berlaku hanya jika gagal; statistik dan penilaian
+tetap memakai enam misi tersimpan tanpa migrasi progres.

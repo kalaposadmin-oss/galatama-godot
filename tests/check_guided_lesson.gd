@@ -111,29 +111,59 @@ func run() -> void:
 	frozen_clock()
 	click_continue(false)
 	lesson.observe()
-	check(lesson.frozen=="fight_intro" and sim.phase=="fight","Click sentak uses native strike")
+	check(lesson.frozen.is_empty() and sim.phase=="fight" and lesson.stage==Lesson.Stage.FIGHT,"Sentak transitions directly into fight without pause")
 	var fish_state := Checkpoint.new(sim)
 	var fight_rng := sim.rng.state
-	click_continue()
-	# Inject a real failure via the existing failure path, then verify exact checkpoint.
+	var fight_clock := sim.clock
+	var fish_start := sim.fish
+	key.pressed = true
+	game._input(key)
+	for i in 30: game._physics_process(1./60.)
+	check(sim.clock>fight_clock and sim.fight_elapsed>=.49 and sim.fish!=fish_start,"Real fight advances continuously immediately after strike")
+	check(lesson.frozen.is_empty() and sim.reel>0,"Normal reel control accepted immediately")
+	key.pressed = false
+	game._input(key)
+	game._physics_process(1./60.)
+	check(sim.reel==0 and lesson.frozen.is_empty(),"Native reel releases without tutorial interruption")
+	# Inject a failure via the existing failure path, then verify exact checkpoint.
 	sim.fail("Senar putus.")
 	lesson.observe()
 	check(lesson.frozen=="retry_fight","Fight failure routes to fight checkpoint")
 	click_continue()
 	check(sim.phase=="fight" and sim.rng.state==fight_rng and sim.fish==fish_state.values.fish and sim.line_wear==fish_state.values.line_wear,"Fight state restored")
-	# Subsequent normal fish motion/AI simulated using the proven deterministic driver.
+	# Actual fish motion, tension and reel simulation, with NO instructional pause.
+	var saw_drag := false
+	var uninterrupted := true
 	for i in 12000:
-		if lesson.frozen=="drag": click_continue()
-		if lesson.frozen=="net": break
-		if lesson.frozen=="retry_fight": break
+		if not lesson.frozen.is_empty():
+			uninterrupted = false
+			break
+		if sim.ready_to_net(): break
 		sim.rod_side=clampf(-sim.fish.x*.3,-1,1)
 		sim.rod_lift=.55
 		sim.reel=1. if sim.tension<6.5 else 0.
 		advance_native()
-	check(lesson.frozen=="net" and sim.ready_to_net(),"Natural fight reaches net checkpoint")
-	frozen_clock()
-	click_continue()
-	run_until_frozen()
+		saw_drag = saw_drag or sim.payout or sim.tension>=9.4
+	check(saw_drag and uninterrupted,"Actual drag/strong pull never interrupts fight")
+	check(lesson.frozen.is_empty() and lesson.stage==Lesson.Stage.FIGHT and sim.ready_to_net(),"Natural fight reaches live net opportunity")
+	check(Progress.new().snapshot("nila").missions==["introduction","cast","float","strike"],"Net opportunity alone does not credit fight")
+	# Use actual touchscreen action button, not a scripted net invocation.
+	var net_touch := InputEventScreenTouch.new()
+	net_touch.index = 3
+	net_touch.position = input_pos
+	net_touch.pressed = true
+	game._input(net_touch)
+	net_touch.pressed = false
+	game._input(net_touch)
+	check(sim.phase=="landing" and lesson.frozen.is_empty(),"Serok works on original touch control with no extra click")
+	var landing_frames := 0
+	while sim.phase=="landing" and landing_frames<300:
+		game._physics_process(1./60.)
+		landing_frames += 1
+		if sim.phase=="landing" and not lesson.frozen.is_empty():
+			uninterrupted = false
+			break
+	check(uninterrupted and landing_frames>=140,"Entire native landing animation completes uninterrupted")
 	check(lesson.frozen=="guided_done" and sim.result_ok and sim.landed==1,"Native net yields catch")
 	check(Progress.new().snapshot("nila").missions.size()==6,"All guided checkpoints saved")
 	check(not Progress.new().is_unlocked("lele"),"Guided catch alone does not unlock")

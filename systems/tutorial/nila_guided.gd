@@ -46,6 +46,8 @@ func _advance_lesson() -> void:
 	lesson.resume()
 	if old_reason == "strike" and sim.phase == "fight":
 		trigger_haptic("hook")
+		# Capture the hooked fish immediately, before its first fight frame.
+		lesson.observe()
 	if old_reason.begins_with("retry_"):
 		last_phase = sim.phase
 		last_taste_pulse = -1
@@ -65,7 +67,7 @@ func pointer_down(id: int,p: Vector2) -> void:
 		lesson_hud.queue_redraw()
 		return
 	if not lesson.frozen.is_empty():
-		if lesson_hud.action_rect().has_point(pos) or (lesson.frozen in ["strike","net"] and n.x>0.73 and n.y>0.62):
+		if lesson_hud.action_rect().has_point(pos) or (lesson.frozen=="strike" and n.x>0.73 and n.y>0.62):
 			_advance_lesson()
 		return
 	if lesson.stage <= Lesson.Stage.NET and Rect2(1008,18,111,45).has_point(pos): return
@@ -81,7 +83,7 @@ func _input(event: InputEvent) -> void:
 			super._input(event)
 			return
 		if not lesson.frozen.is_empty():
-			if event.pressed and (event.keycode in [KEY_ENTER,KEY_KP_ENTER] or (lesson.frozen=="strike" and event.keycode==KEY_SPACE) or (lesson.frozen=="net" and event.keycode==KEY_E)):
+			if event.pressed and (event.keycode in [KEY_ENTER,KEY_KP_ENTER] or (lesson.frozen=="strike" and event.keycode==KEY_SPACE)):
 				_advance_lesson()
 			return
 		if lesson.stage <= Lesson.Stage.NET:

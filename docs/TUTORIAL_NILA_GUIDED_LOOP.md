@@ -17,10 +17,15 @@ freeze pembelajaran, dan retry tahap saja. Peraturan ini hanya untuk scene
   freeze pada kedutan nyata pertama dan pada `can_strike()`; AMATI bukan SENTAK
   ketika kedutan belum menetap. Sentak terlalu dini memakai failure simulator
   asli lalu mengembalikan checkpoint setelah umpan jatuh.
-- SENTAK menjalankan metode asli. Freeze pengenalan fight, dan satu kali
-  per percobaan ketika drag bekerja/tegangan berbahaya; lepas reel saat lanjut.
-  Putus/lepas mengulang checkpoint awal fight. Saat `ready_to_net()` benar,
-  freeze dan gunakan SEROK asli. Serok menyatu dalam alur; bukan minigame baru.
+- Revisi review pengguna: tiga bagian praktis (bidik/lempar, baca kambangan,
+  sentak sampai serok). Freeze terakhir pada kesempatan sentak yang valid;
+  setelah SENTAK, fight, perubahan drag, kesempatan serok dan animasi angkat
+  ikan berjalan kontinu tanpa freeze tambahan atau tombol LANJUT. Petunjuk
+  Kak Bima tetap tersedia pada judul bagian yang sama; HUD asli memberi
+  tanda beban/drag dan SEROK. Kesempatan serok dapat datang dan pergi menurut
+  kondisi asli ikan. Misi fight baru dicatat ketika pendaratan benar-benar
+  dimulai. Putus/lepas mengulang checkpoint awal fight, bukan lemparan.
+  Semua perintah reel, drag dan serok menggunakan input serta simulator asli.
 - `FishingCheckpoint` menyalin variabel simulator dan RNG hanya dalam memori.
   Timer bite, gerak ikan, air dan waktu simulasi berhenti selama freeze;
   kontrol lanjut/serok/sentak dan pause tetap dapat menerima input.
@@ -46,7 +51,8 @@ freeze pembelajaran, dan retry tahap saja. Peraturan ini hanya untuk scene
 
 ## Pengujian
 `tests/check_guided_lesson.gd` menguji actual touch/mouse/space, fixed target,
-freeze jam/RNG, retry cast/float/fight, sentak asli, fight deterministik, serok,
+freeze jam/RNG, retry cast/float/fight, sentak asli, fight dan drag tanpa jeda,
+reel keyboard, serok touch dan animasi pendaratan kontinu,
 latihan dan tantangan lima nila, nilai, unlock. Uji ulang PCK wajib karena bug
 serialisasi resource ekspor sebelumnya. Tes route lama tetap memeriksa 1.942
 frame sim identik pada jalur praktik lama; tidak digantikan oleh dummy.

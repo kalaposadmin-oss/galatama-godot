@@ -14,7 +14,7 @@ var checkpoints: Dictionary = {}
 var progress
 var sim: FishingSim
 var showed_nibble := false
-var showed_drag := false
+var net_available := false
 var challenge_attempt_start := 0
 var challenge_last_landed := 0
 var storage_warning := ""
@@ -99,20 +99,26 @@ func observe() -> void:
 				mark("strike")
 				stage = Stage.FIGHT
 				save_checkpoint("fight")
-				freeze("fight_intro","Ikan melawan! Putar reel / tahan spasi. Lepas jika drag menarik senar.")
+				message = "Putar reel saat tarikan reda. Lepas reel saat ikan lari. Serok saat tombol SEROK muncul."
+				changed.emit()
 			elif sim.phase == "result":
 				fail("strike",sim.result,"Tekan SENTAK saat tarikan menetap.")
 		Stage.FIGHT:
 			if sim.phase == "result":
 				fail("fight",sim.result,"Lepas reel saat ikan lari, longgarkan drag bila perlu.")
-			elif sim.ready_to_net():
+			elif sim.phase == "landing":
+				# Credit the fight only once the player actually nets the fish.
 				mark("fight")
 				stage = Stage.NET
-				save_checkpoint("net")
-				freeze("net","Ikan dekat dan lelah. Berhenti menggulung, tekan SEROK.")
-			elif not showed_drag and (sim.payout or sim.tension >= 9.4):
-				showed_drag = true
-				freeze("drag","Ikan menarik senar kuat. Lepas reel, biarkan drag bekerja.")
+				message = "Angkat ikan dengan serok."
+				changed.emit()
+			elif sim.phase == "fight":
+				# Readiness can come and go with natural fish movement. Never freeze
+				# or force a stage switch merely because SEROK is available.
+				var ready := sim.ready_to_net()
+				if ready and not net_available:
+					save_checkpoint("net")
+				net_available = ready
 		Stage.NET:
 			if sim.phase == "result":
 				if sim.result_ok:
@@ -164,13 +170,11 @@ func resume() -> void:
 			"cast": stage = Stage.CAST
 			"float": stage = Stage.FLOAT; showed_nibble = false
 			"strike": stage = Stage.STRIKE; frozen = "strike"
-			"fight": stage = Stage.FIGHT; showed_drag = false
-			"net": stage = Stage.NET; frozen = "net"
+			"fight": stage = Stage.FIGHT; net_available = false
+			"net": stage = Stage.FIGHT; net_available = false
 		message = "Coba lagi tahap ini. Tahap sebelumnya tetap lulus."
 	elif reason == "strike":
 		sim.strike()
-	elif reason == "net":
-		sim.net()
 	elif reason == "guided_done":
 		stage = Stage.ASSISTED
 		sim.reset()
@@ -184,13 +188,12 @@ func resume() -> void:
 	changed.emit()
 
 func title() -> String:
-	return ["1/5  ·  BIDIK","1/5  ·  LEMPAR","2/5  ·  BACA KAMBANGAN","3/5  ·  SENTAK","4/5  ·  LAWAN IKAN","5/5  ·  SEROK","PANDUAN SELESAI","LATIHAN TERBIMBING","TANTANGAN 5 NILA","EVALUASI"][stage]
+	return ["1/3  ·  BIDIK","1/3  ·  LEMPAR","2/3  ·  BACA KAMBANGAN","3/3  ·  SENTAK SAMPAI SEROK","3/3  ·  SENTAK SAMPAI SEROK","3/3  ·  SENTAK SAMPAI SEROK","PANDUAN SELESAI","LATIHAN TERBIMBING","TANTANGAN 5 NILA","EVALUASI"][stage]
 
 func action() -> String:
 	if frozen.begins_with("retry_"): return "ULANG TAHAP"
 	match frozen:
 		"strike": return "SENTAK"
-		"net": return "SEROK"
 		"nibble": return "AMATI"
 		"guided_done": return "LANJUT LATIHAN"
 		"assisted_done": return "MULAI TANTANGAN"
