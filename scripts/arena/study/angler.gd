@@ -17,6 +17,8 @@ var shared := ShaderMaterial.new()
 var phase := 0
 var wrists: Array[Vector3] = [Vector3.ZERO,Vector3.ZERO]
 var pickup := 0.
+## Optional scene-local source: share approved mesh/material instances without rebuilding.
+var geometry_source: Node3D
 
 func add_part(part: String, geometry: ArrayMesh) -> void:
 	var item := MeshInstance3D.new()
@@ -28,6 +30,12 @@ func add_part(part: String, geometry: ArrayMesh) -> void:
 	add_child(item)
 
 func _ready() -> void:
+	if is_instance_valid(geometry_source):
+		shared = geometry_source.shared
+		for part in geometry_source.parts:
+			add_part(part,geometry_source.parts[part].mesh)
+		pose(0.)
+		return
 	shared.shader = SHADER
 	shared.set_shader_parameter("atlas",ATLAS)
 	add_part("Seat",Outfit.seated())

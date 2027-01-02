@@ -1,5 +1,7 @@
 # GALATAMA — Lapak uji rig pemancing
 
+> Arsip percobaan: pengguna menolak tampilan tangan/badan pemain. Jalur review berikutnya adalah [arena dua tetangga](NEIGHBOR_ARENA_PREVIEW.md), pemain kembali ke demo tanpa badan.
+
 ## Batas batch
 - Satu lapak first-person sebagai scene terpisah: `res://scenes/assets/angler_lapak_test.tscn`.
 - Geometri tangan, pakaian, reel, dan material diambil dari studi pemancing 3D yang di-ACC. Kepala, leher, torso dan proporsi karakter tidak diubah; tidak ada bot.

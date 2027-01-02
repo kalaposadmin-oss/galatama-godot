@@ -136,3 +136,10 @@ Cast follow-through, line sway, camera response and float settling scale with ca
 - Arena menu dibuat dari mesh Godot ringan; tidak memerlukan Blender, gambar UI yang dipanggang, addon, atau aset berat tambahan.
 - Mode tambahan, ekonomi, banyak kolam, multiplayer, serta pilihan perlengkapan masih rencana dan belum masuk v0.0.13.
 - Verifikasi build Web dan live preview mengikuti status workflow GitHub Actions setelah commit ini.
+
+
+## Arena uji dua tetangga (branch pengembangan)
+
+- Scene terpisah: `res://scenes/assets/galatama_neighbors.tscn`; kamera/alat pemain seperti demo awal, tanpa tangan atau badan.
+- 30 lapak fisik, bot karakter ACC di lapak 07 dan 09, pemain di 08. Bot hanya visual independen; belum ada lomba/29 bot.
+- Dokumentasi, batas, test dan Web export: [docs/NEIGHBOR_ARENA_PREVIEW.md](docs/NEIGHBOR_ARENA_PREVIEW.md).

@@ -184,7 +184,7 @@ func build_world() -> void:
 	var sm:=ShaderMaterial.new()
 	sm.shader=preload("res://shaders/bank.gdshader")
 	sm.set_shader_parameter("shore",preload("res://assets/shore.png"))
-	mesh_node(self,shore,sm,Vector3(0,9.95,-23.0))
+	mesh_node(self,shore,sm,backdrop_position())
 	var water:=PlaneMesh.new()
 	water.size=Vector2(30,24)
 	pond_mat=ShaderMaterial.new()
@@ -195,6 +195,12 @@ func build_world() -> void:
 	var bottom:=PlaneMesh.new()
 	bottom.size=Vector2(30,24)
 	mesh_node(self,bottom,material(Color(.105,.21,.16),0,1,true),Vector3(0,-1.88,-11.45))
+	build_bank()
+
+func backdrop_position() -> Vector3:
+	return Vector3(0,9.95,-23.0)
+
+func build_bank() -> void:
 	var wood:=material(Color(0.30,0.22,0.14),0,0.95)
 	var wood2:=material(Color(0.40,0.30,0.19),0,0.87)
 	var wood3:=material(Color(0.25,0.18,0.12),0,0.95)
