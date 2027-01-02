@@ -15,6 +15,7 @@ func _init(progress: Progress, starting_casts: int = 0) -> void:
 	seen_casts = starting_casts
 	complete = store.snapshot("nila").missions.has("cast")
 	if complete: message = "Lemparan sudah lulus. Silakan berlatih lagi."
+	elif store.is_session_only(): message = "Bidik air, tarik ayun, lepas. Progres sesi ini saja."
 
 func observe(sim: FishingSim) -> bool:
 	if sim.casts > seen_casts:
@@ -29,7 +30,10 @@ func observe(sim: FishingSim) -> bool:
 		if not complete:
 			var err := store.complete_mission("nila","cast")
 			complete = err == OK
-			message = "Pas! Selisih %.2f m. Progres tersimpan." % sim.cast_error if complete else "Lemparan pas; progres gagal disimpan. Coba lagi."
+			if complete:
+				message = "Pas! Selisih %.2f m. %s" % [sim.cast_error, "Progres sesi saja." if store.is_session_only() else "Progres tersimpan."]
+			else:
+				message = "Lemparan pas; progres gagal disimpan. Coba lagi."
 		else:
 			message = "Pas! Selisih %.2f m." % sim.cast_error if consecutive_successes < 2 else "Lanjut mandiri. Lemparanmu konsisten."
 	else:

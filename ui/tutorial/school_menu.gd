@@ -78,7 +78,7 @@ func _draw() -> void:
 	center("KEMBALI", BACK, 16, WHITE)
 	text_at("GALATAMA  /  TIRTA DESA", Vector2(42, 117), 14, GOLD, true)
 	text_at("Sekolah Memancing", Vector2(42, 151), 34, WHITE, true)
-	text_at("Belajar bertahap · progres tersimpan di perangkat ini", Vector2(716, 144), 17, MUTED)
+	text_at("Progres hanya sesi ini · jangan tutup halaman" if progress.is_session_only() else "Belajar bertahap · progres tersimpan di perangkat ini", Vector2(716, 144), 17, MUTED)
 	for i in Catalog.LESSONS.size():
 		var lesson = Catalog.LESSONS[i]
 		var rect: Rect2 = CARDS[i]

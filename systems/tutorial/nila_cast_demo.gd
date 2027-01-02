@@ -56,7 +56,7 @@ func finish_demo() -> void:
 	var err := store.begin("nila")
 	if err==OK: err=store.complete_mission("nila","introduction")
 	if err!=OK:
-		demo_ui.error_message = "Progres belum tersimpan. Coba lagi."
+		demo_ui.error_message = "Progres belum tersimpan: " + error_string(err)
 		demo_ui.queue_redraw()
 		return
 	navigating = true

@@ -39,3 +39,13 @@
 ## Berikutnya — setelah persetujuan pengguna
 
 Batch 03B: membaca kambangan dan sentakan. Lanjut fight/landing berikutnya, lalu misi lima nila dan evaluasi. Tidak termasuk pekerjaan Batch 03A. Review visual mentor, framing perlengkapan, keterbacaan HP, dan sensasi casting dahulu.
+
+## Hotfix — tombol Coba Sendiri pada Web
+
+Laporan pengguna: tombol aktif memunculkan "Progres belum tersimpan. Coba lagi." sehingga transisi terhenti. Kegagalan terjadi di jalur penyimpanan, bukan pada hit-test tombol atau algoritma lempar. Penyebab IO browser yang persis tidak dapat ditentukan dari screenshot saja.
+
+- Profil Web default kini memakai `localStorage` dengan key `galatama.tutorial.progress.v1`. Profil lama `user://tutorial_progress.json` dibaca jika key belum ada dan tidak dihapus/ditimpa.
+- Jika browser menolak penyimpanan atau profil tidak terbaca, sesi tetap dapat dilanjutkan dengan cache memori lintas scene; UI membedakan progres sementara dari progres tersimpan. Profil tidak terbaca tidak ditimpa.
+- Desktop tetap memakai file JSON dan jalur simpan sebelumnya. Tidak ada perubahan aturan unlock, skor, simulasi, aset, atau kontrol.
+- Tes `check_tutorial_web_storage.gd`: 19 pemeriksaan storage browser menggunakan backend simulasi, termasuk migrasi, reload, akses ditolak, dan perlindungan schema masa depan. Tes route: 1.979 pemeriksaan termasuk input tombol Coba Sendiri yang nyata pada Control Godot; 1.942 frame simulasi identik.
+- Rendering dan penyimpanan pada browser/perangkat pengguna perlu dikonfirmasi melalui review Development Preview; tes headless bukan tes WebGL2/IndexedDB/localStorage fisik.

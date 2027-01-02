@@ -1,26 +1,50 @@
 extends RefCounted
 ## Stores learning checkpoints, never active fishing state. One local profile.
 const Catalog = preload("res://systems/tutorial/tutorial_catalog.gd")
+const WebStorage = preload("res://systems/tutorial/web_progress_storage.gd")
 const VERSION = 1
 const DEFAULT_PATH = "user://tutorial_progress.json"
 var path: String
 var load_error: Error = OK
 var data: Dictionary = {"version": VERSION, "lessons": {}, "auto_help": true}
 
-func _init(save_path: String = DEFAULT_PATH) -> void:
+# Native save files remain unchanged; Web uses a browser-local key with a
+# session fallback. Optional backend is for deterministic storage tests.
+var web_storage: RefCounted
+
+func _init(save_path: String = DEFAULT_PATH, browser_backend: RefCounted = null) -> void:
 	path = save_path
-	if not FileAccess.file_exists(path):
-		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	web_storage = browser_backend
+	if web_storage == null and OS.has_feature("web") and path == DEFAULT_PATH:
+		web_storage = WebStorage.new()
+	var raw := ""
+	if web_storage != null:
+		raw = web_storage.read_text()
+	# Migrate the previous user:// profile when the new browser key is absent.
+	if raw.is_empty():
+		if not FileAccess.file_exists(path):
+			return
+		raw = FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(raw)
 	if not parsed is Dictionary or parsed.get("version") != VERSION or not parsed.get("lessons") is Dictionary or not parsed.get("auto_help") is bool:
-		load_error = ERR_FILE_CORRUPT
+		_unreadable()
 		return
 	for id in parsed.lessons:
 		var entry: Variant = parsed.lessons[id]
 		if Catalog.find(id) == null or not _valid_entry(id, entry):
-			load_error = ERR_FILE_CORRUPT
+			_unreadable()
 			return
 	data = parsed
+
+func _unreadable() -> void:
+	if web_storage != null:
+		# Let the player learn without destroying the original saved data.
+		web_storage.preserve_unreadable()
+	else:
+		load_error = ERR_FILE_CORRUPT
+
+func is_session_only() -> bool:
+	return web_storage != null and web_storage.is_temporary()
 
 func _valid_entry(id: String, entry: Variant) -> bool:
 	if not entry is Dictionary:
@@ -108,6 +132,10 @@ func _store(id: String, p: Dictionary) -> Error:
 	if load_error != OK: return load_error
 	var updated := data.duplicate(true)
 	updated.lessons[id] = p
+	if web_storage != null:
+		web_storage.write_text(JSON.stringify(updated))
+		data = updated
+		return OK
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null: return FileAccess.get_open_error()
 	file.store_string(JSON.stringify(updated))

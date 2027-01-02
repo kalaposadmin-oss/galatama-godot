@@ -76,7 +76,16 @@ func run() -> void:
 		if demo.demo_done: break
 	check(demo.demo_done and demo.sim.casts==2,"Replay uses same simulation")
 	check(Progress.new().snapshot("nila").missions.is_empty(),"Automatic demo cannot credit practice")
-	demo.finish_demo()
+	# Exercise the actual input path rather than invoking the transition directly.
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = demo.demo_ui.NEXT.get_center() * demo.demo_ui.factor()
+	demo.demo_ui._gui_input(click)
+	check(demo.navigating, "Click Coba Sendiri transitions after demo")
+	if not demo.navigating:
+		quit(1)
+		return
 	await scene_changed
 	var practice = current_scene
 	check(Progress.new().snapshot("nila").missions==["introduction"],"Introduction saved only after demonstration")
