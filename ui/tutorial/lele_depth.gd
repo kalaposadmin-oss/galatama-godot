@@ -14,12 +14,20 @@ var title: Label
 var measure: Button
 var illustration: TextureRect
 var demo_index := 0
+var value_label: Label
 
 func _ready() -> void:
 	add_child(Pond.new())
 	var panel := PanelContainer.new()
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color(0.035,0.09,0.08,0.86)
+	skin.corner_radius_top_left = 16
+	skin.corner_radius_top_right = 16
+	skin.corner_radius_bottom_left = 16
+	skin.corner_radius_bottom_right = 16
+	panel.add_theme_stylebox_override("panel",skin)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 24)
@@ -30,6 +38,8 @@ func _ready() -> void:
 	title.text = "Sekolah Lele"
 	title.add_theme_font_size_override("font_size", 28)
 	column.add_child(title)
+	title.add_theme_color_override("font_color",Color("#fac057"))
+	column.add_theme_constant_override("separation",12)
 	feedback = Label.new()
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(feedback)
@@ -50,6 +60,10 @@ func _ready() -> void:
 	slider.step = 0.01
 	slider.value = rig_length
 	slider.custom_minimum_size.y = 44
+	value_label = Label.new()
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	value_label.add_theme_font_size_override("font_size",24)
+	column.add_child(value_label)
 	column.add_child(slider)
 	slider.value_changed.connect(adjust)
 	var buttons := HBoxContainer.new()
@@ -58,10 +72,13 @@ func _ready() -> void:
 	measure.text = "Ukur dengan pemberat"
 	measure.custom_minimum_size.y = 48
 	buttons.add_child(measure)
+	measure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	measure.pressed.connect(probe)
 	next_button = Button.new()
 	next_button.text = "Titik berikutnya"
 	buttons.add_child(next_button)
+	next_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	next_button.custom_minimum_size.y = 48
 	next_button.pressed.connect(advance)
 	var back := Button.new()
 	back.text = "Kembali"
@@ -97,6 +114,8 @@ func refresh() -> void:
 	illustration.visible = stage == 0
 	diagram.visible = stage > 0
 	slider.visible = stage == 3
+	value_label.visible = stage == 3
+	value_label.text = "Panjang setelan stopper: %.2f m" % rig_length
 	measure.visible = stage == 3
 	if stage < 3:
 		title.text = ["1/4 · Kenali Lele", "2/4 · Rangkaian pancing", "3/4 · Demonstrasi kedalaman"][stage]
@@ -137,7 +156,7 @@ func draw_diagram() -> void:
 			var x := s.x*(float(i)+.5)/3.0
 			var py := surface + (35.0 if i==0 else 0.0)
 			draw_rig(Vector2(x,py),floor_y,i==2)
-			diagram.draw_string(font,Vector2(x-65,floor_y-12),["Terlalu pendek","Tepat","Terlalu panjang"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
+			diagram.draw_string(font,Vector2(x-s.x/6.0,floor_y+26),["Terlalu pendek","Tepat","Terlalu panjang"][i],HORIZONTAL_ALIGNMENT_CENTER,s.x/3.0,16,Color("#fac057") if i==1 else Color.WHITE)
 		return
 	var state := Depth.plumb_state(Depth.depth_at(targets[target_index]),rig_length)
 	var p := Vector2(s.x*.43,surface)
