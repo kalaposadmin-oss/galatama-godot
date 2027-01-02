@@ -18,6 +18,11 @@ func check(condition: bool, label: String) -> void:
 
 func run() -> void:
 	var path := "user://tutorial_test_%s.json" % Time.get_ticks_usec()
+	# Explicit counts and order prevent an empty exported definition from passing
+	# merely because the mission-loop never runs.
+	check(Catalog.find("nila").missions==PackedStringArray(["introduction","cast","float","strike","fight","landing"]), "Nila curriculum exported exactly")
+	check(Catalog.find("lele").missions==PackedStringArray(["depth","float","strike","fight","landing"]), "Lele curriculum exported exactly")
+	check(Catalog.find("bawal").missions==PackedStringArray(["equipment","cast","float","strike","fight","landing"]), "Bawal curriculum exported exactly")
 	var store := Progress.new(path)
 	check(store.status("nila") == "available", "Nila must be available")
 	check(not store.is_unlocked("lele") and not store.is_unlocked("bawal"), "Initial lock")

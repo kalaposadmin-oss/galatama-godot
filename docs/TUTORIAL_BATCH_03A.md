@@ -49,3 +49,12 @@ Laporan pengguna: tombol aktif memunculkan "Progres belum tersimpan. Coba lagi."
 - Desktop tetap memakai file JSON dan jalur simpan sebelumnya. Tidak ada perubahan aturan unlock, skor, simulasi, aset, atau kontrol.
 - Tes `check_tutorial_web_storage.gd`: 19 pemeriksaan storage browser menggunakan backend simulasi, termasuk migrasi, reload, akses ditolak, dan perlindungan schema masa depan. Tes route: 1.979 pemeriksaan termasuk input tombol Coba Sendiri yang nyata pada Control Godot; 1.942 frame simulasi identik.
 - Rendering dan penyimpanan pada browser/perangkat pengguna perlu dikonfirmasi melalui review Development Preview; tes headless bukan tes WebGL2/IndexedDB/localStorage fisik.
+
+## Hotfix kedua — daftar misi hilang saat export Web
+
+**Akar penyebab terverifikasi:** paket `index.pck` dari hotfix sebelumnya memuat `TutorialLesson.missions = []` untuk Nila, Lele, dan Bawal meski resource sumber berisi daftar lengkap. Dengan paket tersebut, `begin("nila")` berhasil, tetapi `next_mission("nila")` kosong dan `complete_mission("nila", "introduction")` mengembalikan `ERR_INVALID_PARAMETER` (31). Tes route yang dijalankan langsung terhadap PCK lama juga gagal persis pada klik Coba Sendiri. Perbaikan storage sebelumnya tidak cukup.
+
+- Definisi kurikulum kini menyimpan urutan misi dalam field string tunggal `mission_sequence`; getter `missions` mengembalikan PackedStringArray hasil split. Urutan, jumlah, dan aturan misi sama; tidak ada perubahan schema progres, algoritma ataupun aset.
+- Tes foundation memeriksa urutan ketiga kurikulum secara eksplisit, sehingga daftar kosong tidak bisa lolos.
+- Builder preview dan CI kini menjalankan ulang foundation, route, dan storage terhadap PCK hasil export dari direktori terisolasi. Build harus berhenti bila hasil ekspor tidak dapat dipakai.
+- Hasil PCK khusus sekolah: 68 pemeriksaan foundation, 1.979 pemeriksaan route (termasuk klik Coba Sendiri, transisi ke praktik, progres, 1.942 frame simulasi setara) dan 19 pemeriksaan storage, semuanya lulus. Browser fisik/WebGL2 masih perlu review pengguna; pengujian PCK menggunakan Godot headless, bukan browser.

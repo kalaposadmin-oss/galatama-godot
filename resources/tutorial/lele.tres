@@ -10,4 +10,4 @@ subtitle = "Teknik kedalaman"
 description = "Atur stopper dan umpan dekat dasar. Kenali tanda makan dan tarikan lele."
 art_path = "res://assets/lele.webp"
 prerequisite = "nila"
-missions = PackedStringArray("depth", "float", "strike", "fight", "landing")
+mission_sequence = "depth,float,strike,fight,landing"

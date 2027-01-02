@@ -10,4 +10,4 @@ subtitle = "Pemilihan perlengkapan"
 description = "Rakit set joran, senar, kail dan umpan. Hadapi tarikan kuat."
 art_path = "res://assets/bawal.webp"
 prerequisite = "lele"
-missions = PackedStringArray("equipment", "cast", "float", "strike", "fight", "landing")
+mission_sequence = "equipment,cast,float,strike,fight,landing"

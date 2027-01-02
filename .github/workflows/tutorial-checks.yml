@@ -45,3 +45,17 @@ jobs:
             export XDG_DATA_HOME=$(mktemp -d)
             run_check --script "$script"
           done
+      - name: Verify exported curriculum and navigation
+        shell: bash
+        run: |
+          set -euo pipefail
+          pack_dir=$(mktemp -d)
+          pack="$pack_dir/game.pck"
+          godot --headless --path . --export-pack Web "$pack" 2>&1 | tee "$pack_dir/export.log"
+          if grep -Eq 'SCRIPT ERROR|Parse Error|^ERROR:' "$pack_dir/export.log"; then exit 1; fi
+          cd "$pack_dir"
+          for script in check_tutorial_foundation.gd check_tutorial_route.gd check_tutorial_web_storage.gd; do
+            export XDG_DATA_HOME=$(mktemp -d)
+            timeout 90 godot --headless --main-pack "$pack" --script "$GITHUB_WORKSPACE/tests/$script" 2>&1 | tee "$script.log"
+            if grep -Eq 'SCRIPT ERROR|Parse Error|^ERROR:' "$script.log"; then exit 1; fi
+          done

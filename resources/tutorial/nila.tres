@@ -9,5 +9,5 @@ title = "Nila"
 subtitle = "Teknik dasar"
 description = "Lempar, baca kambangan, sentak, gulung dan serok. Alat sudah siap."
 art_path = "res://assets/nila.png"
-missions = PackedStringArray("introduction", "cast", "float", "strike", "fight", "landing")
+mission_sequence = "introduction,cast,float,strike,fight,landing"
 challenge_target = 5

@@ -6,5 +6,10 @@ extends Resource
 @export var description: String = ""
 @export_file("*.png", "*.webp") var art_path: String = ""
 @export var prerequisite: String = ""
-@export var missions: PackedStringArray = []
+# Export scalar text, not PackedStringArray: Godot 4.8 binary resource
+# conversion in the Web pack lost the packed array on this project.
+@export var mission_sequence: String = ""
+var missions: PackedStringArray:
+	get:
+		return mission_sequence.split(",", false)
 @export var challenge_target: int = 0

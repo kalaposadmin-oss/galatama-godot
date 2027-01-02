@@ -4,6 +4,7 @@ No deployment and no changes to the source project. Browser-local userfs stays e
 import argparse
 import gzip
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -45,6 +46,18 @@ def build(dest: Path, runtime: Path):
             print(r.stdout)
             if r.returncode or re.search(r'SCRIPT ERROR|Parse Error|^ERROR:',r.stdout,re.M):
                 raise RuntimeError('Godot build failed')
+    # The source tests are not enough: run actual navigation/checkpoints from
+    # the binary exported resources, not from the editor project directory.
+    for test in ('check_tutorial_foundation.gd', 'check_tutorial_route.gd', 'check_tutorial_web_storage.gd'):
+        with tempfile.TemporaryDirectory(prefix='galatama-pack-test-') as tmp:
+            env = dict(os.environ, XDG_DATA_HOME=str(Path(tmp) / 'data'))
+            r = subprocess.run(['godot','--headless','--main-pack',str(dest/'index.pck'),
+                                '--script',str(ROOT/'tests'/test)],
+                               cwd=tmp, env=env, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=90)
+            print(r.stdout)
+            if r.returncode or re.search(r'SCRIPT ERROR|Parse Error|^ERROR:',r.stdout,re.M):
+                raise RuntimeError('Exported pack regression: '+test)
     for name in ('index.js','index.wasm.bin','index.audio.position.worklet.js','index.audio.worklet.js','index.icon.png','index.apple-touch-icon.png','index.png'):
         if (runtime/name).stat().st_size != original['files'][name]:
             raise RuntimeError('Runtime file mismatch: '+name)
