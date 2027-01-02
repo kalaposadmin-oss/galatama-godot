@@ -2,6 +2,10 @@ extends "res://scripts/training.gd"
 ## Initial playable practice; does not award curriculum completion.
 var coach: Label
 var previous_hint := ""
+var challenge_slot := 0
+var guided_done := false
+var seen_landed := 0
+var challenge_done := false
 
 func _ready() -> void:
 	var rig := float(get_tree().get_meta("lele_rig_length", 1.5))
@@ -26,6 +30,15 @@ func _ready() -> void:
 func _physics_process(dt: float) -> void:
 	super._physics_process(dt)
 	if is_instance_valid(coach):
+		if sim.landed > seen_landed:
+			seen_landed = sim.landed
+			if not guided_done:
+				guided_done = true
+			else:
+				challenge_slot += 1
+				challenge_done = challenge_slot >= 5
+			if not challenge_done:
+				sim.configure_lele(challenge_slot, sim.lele_rig_length)
 		update_coach()
 
 func update_coach() -> void:
@@ -38,6 +51,11 @@ func update_coach() -> void:
 		"fight": hint = "Jaga tegangan. Lepas reel saat drag bekerja."
 		"landing": hint = "Bagus, angkat dengan serok."
 		"result": hint = "Latihan berhasil." if sim.result_ok else "Coba lagi. " + sim.result_tip
+	var stage := "Latihan awal" if not guided_done else "Tantangan %d/5" % mini(challenge_slot+1,5)
+	if challenge_done:
+		stage = "5/5 selesai"
+		hint = "Semua karakter tertangkap. Evaluasi menyusul."
+	hint = stage + " · " + hint
 	if hint != previous_hint:
 		previous_hint = hint
 		coach.text = "Kak Bima · " + hint
