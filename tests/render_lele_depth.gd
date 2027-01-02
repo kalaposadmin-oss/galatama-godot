@@ -25,6 +25,8 @@ func run() -> void:
 	var translucent := 0
 	var weight_pixels := 0
 	var hook_pixels := 0
+	var plummet_pixels := 0
+	var bait_pixels := 0
 	for y in img.get_height():
 		for x in img.get_width():
 			var c := img.get_pixel(x,y)
@@ -35,13 +37,15 @@ func run() -> void:
 				elif c.g>c.r*1.2 and c.g>c.b*1.15: green += 1
 			elif c.a>.5:
 				if x<256: weight_pixels += 1
-				else: hook_pixels += 1
-	if mini(red,mini(yellow,green))<10 or translucent<1000 or mini(weight_pixels,hook_pixels)<20:
+				elif x<384: hook_pixels += 1
+				elif x<512: plummet_pixels += 1
+				else: bait_pixels += 1
+	if mini(red,mini(yellow,green))<10 or translucent<1000 or mini(mini(weight_pixels,hook_pixels),mini(plummet_pixels,bait_pixels))<20:
 		push_error("Missing real float color bands, transparency, sinker or hook")
-		print([red,yellow,green,translucent,weight_pixels,hook_pixels])
+		print([red,yellow,green,translucent,weight_pixels,hook_pixels,plummet_pixels,bait_pixels])
 		quit(1)
 		return
-	print("RENDER LELE atlas: ",[red,yellow,green,translucent,weight_pixels,hook_pixels])
+	print("RENDER LELE atlas: ",[red,yellow,green,translucent,weight_pixels,hook_pixels,plummet_pixels,bait_pixels])
 	for sample in [1.25,1.4,2.13]:
 		ui.adjust(sample)
 		for i in 3:
@@ -56,4 +60,20 @@ func run() -> void:
 		if not output.is_empty():
 			screenshot.save_png(output.path_join("lele-depth-%.2f.png" % sample))
 	print("RENDER LELE chart: three setelan rendered")
+	ui.measurement_complete=true
+	ui.select_stage(5)
+	for stage in 3:
+		for i in 3:
+			await process_frame
+			await RenderingServer.frame_post_draw
+		var screenshot := root.get_texture().get_image()
+		if screenshot==null or screenshot.is_empty():
+			push_error("Preparation screenshot unavailable")
+			quit(1)
+			return
+		var output := OS.get_environment("LELE_SCREENSHOT_DIR")
+		if not output.is_empty():
+			screenshot.save_png(output.path_join("lele-preparation-%d.png" % stage))
+		if stage<2: ui.advance()
+	print("RENDER LELE preparation: three states rendered")
 	quit()

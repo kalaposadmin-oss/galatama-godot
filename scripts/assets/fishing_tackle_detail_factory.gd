@@ -158,6 +158,25 @@ static func create_sinker(parent: Node3D, origin: Vector3, scale_factor: float, 
 	ring(weight, Vector3(0, 0.10, 0), 0.018, 0.004, eye_material)
 	return weight
 
+# Flat-bottom clip-on depth plummet. The hook is held by the spring jaws;
+# the base, not a loose hook below it, touches the pond floor.
+const DEPTH_PLUMMET_EYE := Vector3(-.035,.1495,0)
+
+static func create_depth_plummet(parent: Node3D, origin: Vector3, scale_factor: float, lead: Material, metal: Material) -> Node3D:
+	var plummet := Node3D.new()
+	plummet.name = "ClipOnDepthPlummet"
+	plummet.position = origin
+	plummet.scale = Vector3.ONE * scale_factor
+	parent.add_child(plummet)
+	var cuff := mat(Color(.32,.20,.13),0,.85)
+	rod_between(plummet,Vector3.ZERO,Vector3(0,.018,0),.067,.067,cuff,24)
+	rod_between(plummet,Vector3(0,.018,0),Vector3(0,.073,0),.067,.04,lead,24)
+	# Raised metal spring clip grips the actual hook bend.
+	for side in [-1.,1.]:
+		rod_between(plummet,Vector3(side*.019,.063,0),Vector3(side*.008,.100,0),.009,.009,metal,10)
+	create_hook(plummet,Vector3(-.035,.09,.025),.35,0,metal)
+	return plummet
+
 static func create_float(parent: Node3D, origin: Vector3, scale_factor: float, style: int, body_material: Material, red: Material, yellow: Material) -> Node3D:
 	var bobber := Node3D.new()
 	bobber.name = ["SlimWaggler", "PearFloat", "SensitiveFloat"][clampi(style, 0, 2)]

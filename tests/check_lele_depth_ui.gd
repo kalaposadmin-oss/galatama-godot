@@ -36,7 +36,7 @@ func run() -> void:
 		await process_frame
 		check(ui.stage==3,"Depth comparison")
 		check(is_instance_valid(ui.tackle_atlas) and ui.tackle_atlas.get_node_or_null("Models/TrainingFloat") != null,"Approved gameplay float reused in chart atlas")
-		check(ui.tackle_atlas.size==Vector2i(384,256) and ui.tackle_atlas.own_world_3d,"Small independent transparent tackle atlas")
+		check(ui.tackle_atlas.size==Vector2i(640,256) and ui.tackle_atlas.own_world_3d,"Small independent transparent tackle atlas")
 		check(ui.tackle_atlas.render_target_update_mode!=SubViewport.UPDATE_ALWAYS,"Atlas is not rendering continuously")
 		tap(ui,ui.NEXT.get_center())
 		await process_frame
@@ -78,6 +78,16 @@ func run() -> void:
 	check(deep.angle > exact.angle and deep.points[12].x > exact.points[12].x+20,"Overdepth visibly curves and tilts")
 	check(deep.weight == exact.weight and shallow.weight == exact.weight,"Plummet remains on bottom")
 	check(shallow.float.y > exact.float.y,"Short rig submerges float")
+	check(is_equal_approx(exact.tip.y,-ui.IDEAL_VISIBLE_TIP_PX) and exact.angle==0.0,"Only calibrated antenna tip is above water")
+	check(shallow.tip.y>0,"Short rig antenna fully submerged")
+	check(is_equal_approx(exact.weight.y,200.0),"Flat plummet base touches the bottom")
+	check(exact.points[24].is_equal_approx(exact.line_end),"Leader connects to attached hook eye")
+	check(deep.tip.y<exact.tip.y or deep.angle>1.0,"Overdepth exposes more float or lies over")
+	for length in [1.371,1.4,1.429]:
+		var accepted: Dictionary = ui.rig_pose(0,0,200,1.4,length)
+		check(is_equal_approx(accepted.tip.y,-ui.IDEAL_VISIBLE_TIP_PX),"Accepted measurement tolerance has same calibrated tip")
+	check(ui.tackle_atlas.get_node_or_null("Models/ClipOnDepthPlummet/NilaHook") != null,"Plummet contains the actual clipped hook")
+	check(ui.tackle_atlas.get_node_or_null("Models/TeachingBait") != null,"Prepared rig uses mesh bait")
 	for point in deep.points:
 		check(point.y <= deep.weight.y,"Curve never penetrates floor")
 	# Verify the three real points, not only repeated first-point tests.
@@ -91,6 +101,21 @@ func run() -> void:
 	check(ui.stage==4 and not ui.navigating,"Final point waits for player confirmation")
 	var selected_length: float = ui.rig_length
 	ui.advance()
+	check(ui.stage==5 and ui.prep_step==0 and not ui.navigating,"Measurement opens preparation, not fishing")
+	check(ui.measurement_complete and is_equal_approx(ui.rig_length,selected_length),"Preparation keeps measured length")
+	for dimensions in [Vector2(1280,720),Vector2(640,360),Vector2(844,390),Vector2(1024,768)]:
+		ui.size=dimensions
+		await process_frame
+		var start: Vector2=ui.origin()+ui.NEXT.position*ui.scale_factor()
+		var end: Vector2=ui.origin()+ui.NEXT.end*ui.scale_factor()
+		check(start.x>=0 and start.y>=0 and end.x<=dimensions.x and end.y<=dimensions.y,"Preparation action inside viewport")
+	ui.adjust(0.5)
+	check(is_equal_approx(ui.rig_length,selected_length),"Preparation cannot change stopper")
+	tap(ui,ui.NEXT.get_center())
+	check(ui.stage==5 and ui.prep_step==1 and not ui.navigating,"Remove depth plummet first")
+	tap(ui,ui.NEXT.get_center())
+	check(ui.stage==5 and ui.prep_step==2 and not ui.navigating,"Attach bait before fishing")
+	tap(ui,ui.NEXT.get_center())
 	await scene_changed
 	var practice = current_scene
 	check(practice.name=="LelePractice" and practice.sim.lele_slot>=0,"Actual Lele gameplay opens")
