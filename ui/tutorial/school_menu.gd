@@ -113,11 +113,11 @@ func _draw() -> void:
 		elif lesson.id == "nila":
 			detail = "%d/6 materi · %d tangkapan" % [entry.missions.size(), int(entry.practice_catches)]
 		else:
-			detail = "Materi lengkap sedang disiapkan."
+			detail = "Latihan ukur kedalaman · prototipe" if lesson.id == "lele" else "Materi lengkap sedang disiapkan."
 		text_at(detail, pos+Vector2(20,366), 15, MUTED)
-		var enabled: bool = not locked and lesson.id == "nila" and progress.load_error == OK
+		var enabled: bool = not locked and lesson.id in ["nila", "lele"] and progress.load_error == OK
 		var button := button_rect(i)
-		if enabled and entry.completed:
+		if enabled and lesson.id == "nila" and entry.completed:
 			var guide := Rect2(button.position,Vector2(118,button.size.y))
 			panel(guide,Color("#294437"),Color("#4a6355"),11)
 			center("PANDUAN",guide,16,WHITE)
@@ -127,6 +127,7 @@ func _draw() -> void:
 			continue
 		panel(button, GOLD if enabled else Color("#294437"), GOLD if enabled else Color("#4a6355"), 11)
 		var label := "TERKUNCI" if locked else ("BELUM TERSEDIA" if not enabled else ("ULANG PANDUAN" if entry.completed else "LANJUT BELAJAR" if entry.started else "MULAI BELAJAR"))
+		if enabled and lesson.id == "lele": label = "LATIHAN KEDALAMAN"
 		center(label, button, 20, Color("#163126") if enabled else MUTED)
 	text_at("Nila: panduan langsung, latihan terbimbing, lalu tantangan lima ikan.", Vector2(42,664), 15, MUTED)
 	if not message.is_empty(): text_at(message, Vector2(42,695), 15, GOLD, true)
@@ -135,8 +136,12 @@ func activate(index: int) -> void:
 	if navigating: return
 	selected = index
 	var lesson = Catalog.LESSONS[index]
-	if not progress.is_unlocked(lesson.id) or lesson.id != "nila":
+	if not progress.is_unlocked(lesson.id) or lesson.id not in ["nila", "lele"] or progress.load_error != OK:
 		queue_redraw()
+		return
+	if lesson.id == "lele":
+		navigating = true
+		get_tree().change_scene_to_file("res://scenes/tutorial/lele_depth.tscn")
 		return
 	var err := progress.begin(lesson.id)
 	if err != OK:
