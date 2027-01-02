@@ -3,6 +3,8 @@ extends RefCounted
 
 const Profiles = preload("res://scripts/fish_profiles.gd")
 const NilaChallengePatterns = preload("res://resources/tutorial/nila_challenge_profiles.gd")
+const LeleBehavior = preload("res://systems/fishing/lele_behavior.gd")
+const PondDepth = preload("res://systems/fishing/pond_depth.gd")
 const LEADER := 0.65
 const GRAVITY := 9.81
 const BASE := Vector3(0.23, 1.00, 0.63)
@@ -93,6 +95,23 @@ var challenge_profile: Dictionary = {}
 var challenge_pattern: Dictionary = {}
 var challenge_pattern_history: Array[String] = []
 var false_taste_cycles := 0
+# Opt-in only; existing Nila and free practice retain their original path.
+var lele_slot := -1
+var lele_rig_length := 1.5
+var lele_bottom := 1.8
+
+func configure_lele(slot: int, rig_length: float) -> void:
+	lele_slot = clampi(slot, 0, LeleBehavior.PROFILES.size()-1)
+	lele_rig_length = clampf(rig_length, .5, 2.5)
+
+func active_leader() -> float:
+	return lele_rig_length if lele_slot >= 0 else LEADER
+
+func bait_hook_at(float_position: Vector3) -> Vector3:
+	var p := float_position - Vector3.UP * active_leader()
+	if lele_slot >= 0:
+		p.y = maxf(p.y, -lele_bottom)
+	return p
 
 func _init() -> void:
 	rng.randomize()
@@ -186,6 +205,21 @@ func predict_landing(strength: float) -> Vector3:
 	return landing
 
 func pick_profile() -> void:
+	if lele_slot >= 0:
+		challenge_pattern.clear()
+		profile_id = lele_slot % Profiles.DATA.size()
+		profile = Profiles.DATA[profile_id].duplicate(true)
+		var selected: Dictionary = LeleBehavior.PROFILES[lele_slot]
+		for key in ["name", "power", "endurance", "moves"]:
+			profile[key] = selected[key]
+		var bounds: Vector2 = selected.weight
+		fish_weight = snappedf(rng.randf_range(bounds.x, bounds.y), .01)
+		weight_force = sqrt(fish_weight / .85)
+		fish_power = float(profile.power) * lerpf(1.0, weight_force, .72)
+		false_taste_cycles = 0
+		move_bag.clear()
+		final_surge = false
+		return
 	if not challenge_profile.is_empty():
 		profile_id = int(challenge_profile.base_id)
 		profile = Profiles.DATA[profile_id].duplicate(true)
@@ -224,6 +258,8 @@ func cast(strength: float) -> void:
 	goal_met = false
 	power = clampf(strength, 0.12, 1.0)
 	target_landing = predict_landing(power)
+	if lele_slot >= 0:
+		lele_bottom = PondDepth.depth_at(Vector2(target_landing.x, -target_landing.z))
 	spot = spot_name(target_landing)
 	cast_error = Vector2(aim.x-target_landing.x, aim.z-target_landing.z).length()
 	flight_origin = rod_tip
@@ -238,6 +274,8 @@ func cast(strength: float) -> void:
 	# Nearby shade fish sample earlier; over-powered splashes lengthen the search.
 	var spot_delay := 0.0 if spot=="Teduh" else (0.7 if spot=="Tepi" else 1.4)
 	wait_time = rng.randf_range(1.6,5.0) + spot_delay + maxf(0.0, power - ideal_power() - .08) * 5.0
+	if lele_slot >= 0:
+		wait_time /= maxf(.2, LeleBehavior.attraction(lele_bottom, lele_rig_length, 0.0, .8))
 	taste_time = rng.randf_range(profile.taste[0],profile.taste[1])
 	taste_centers.clear()
 	if not challenge_pattern.is_empty():
@@ -431,7 +469,7 @@ func update_bite(dt: float) -> void:
 		if lift_time > 0.0:
 			lift = float(challenge_pattern.get("bite_lift",0.0)) * (1.0-smoothstep(0.0,lift_time,elapsed))
 	bob = Vector3(bite_target.x,water_y(bite_target)-down*force+lift,bite_target.z)
-	hook = bob-Vector3.UP*LEADER+pull_dir*.08
+	hook = bait_hook_at(bob)+pull_dir*.08
 	float_tilt = Vector2(-pull_dir.z*.24*force,-pull_dir.x*.64*force)
 	tension = lerpf(tension,.75 + force*1.75,minf(dt*18,1.0))
 	move_fish(hook,.9,dt)
@@ -483,7 +521,7 @@ func update_wait(dt: float) -> void:
 				return
 	bob=Vector3(target_landing.x+drift.x,0,target_landing.z+drift.z)
 	bob.y=water_y(bob)-dip+lift
-	hook=bob-Vector3.UP*LEADER+current*1.9
+	hook=bait_hook_at(bob)+current*1.9
 	float_tilt=Vector2(-dip*1.2+lift*.8,-(drift.x-water_drift.x)*1.4)
 	if phase!="taste":
 		tension=move_toward(tension,0,dt*2.9)
@@ -568,7 +606,7 @@ func update_fight(dt: float) -> void:
 	break_time = break_time+dt if tension>BREAK_LOAD else maxf(0.0,break_time-dt*2.0)
 	slack_time = slack_time+dt if tension<.28 else maxf(0.0,slack_time-dt*.70)
 	# Bobber and hook are one rig. At high load, the line straightens under water.
-	bob = fish+(rod_tip-fish).normalized()*LEADER
+	bob = fish+(rod_tip-fish).normalized()*active_leader()
 	hook = fish
 	float_tilt = Vector2(radial.z*.8,-radial.x*.8)
 	if break_time>.46:
@@ -597,10 +635,10 @@ func step(dt: float) -> void:
 			line_length=rod_tip.distance_to(bob)+bob.distance_to(hook)+.20
 			if bob.y<=0 and elapsed>.16:
 				bob=target_landing
-				hook=bob-Vector3.UP*LEADER
+				hook=bait_hook_at(bob)
 				impact_time=clock
 				impact_pos=bob
-				line_length=rod_tip.distance_to(bob)+LEADER+.42
+				line_length=rod_tip.distance_to(bob)+bob.distance_to(hook)+.42
 				set_phase("settle")
 		"settle","wait","approach","taste":
 			update_wait(dt)
@@ -621,7 +659,7 @@ func step(dt: float) -> void:
 			if elapsed>=2.35:
 				landed += 1
 				result_ok=true
-				result="Nila"
+				result="Lele" if lele_slot >= 0 else "Nila"
 				best_weight=maxf(best_weight,fish_weight)
 				match goal_id:
 					0:
