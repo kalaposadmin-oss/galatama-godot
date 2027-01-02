@@ -71,7 +71,8 @@ func advance() -> void:
 	if not measured or Depth.plumb_state(Depth.depth_at(targets[target_index]), rig_length) != "upright":
 		return
 	if target_index == targets.size() - 1:
-		get_tree().change_scene_to_file("res://scenes/tutorial/school_menu.tscn")
+		get_tree().set_meta("lele_rig_length", rig_length)
+		get_tree().change_scene_to_file("res://scenes/tutorial/lele_practice.tscn")
 		return
 	target_index += 1
 	measured = false
