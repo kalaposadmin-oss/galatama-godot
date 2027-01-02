@@ -9,6 +9,11 @@ var feedback: Label
 var diagram: Control
 var slider: HSlider
 var next_button: Button
+var stage := 0
+var title: Label
+var measure: Button
+var illustration: TextureRect
+var demo_index := 0
 
 func _ready() -> void:
 	add_child(Pond.new())
@@ -21,13 +26,19 @@ func _ready() -> void:
 	panel.add_child(margin)
 	var column := VBoxContainer.new()
 	margin.add_child(column)
-	var title := Label.new()
-	title.text = "Sekolah Lele · Ukur kedalaman"
+	title = Label.new()
+	title.text = "Sekolah Lele"
 	title.add_theme_font_size_override("font_size", 28)
 	column.add_child(title)
 	feedback = Label.new()
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(feedback)
+	illustration = TextureRect.new()
+	illustration.texture = preload("res://assets/lele.webp")
+	illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	illustration.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(illustration)
 	diagram = Control.new()
 	diagram.custom_minimum_size = Vector2(0, 160)
 	diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -43,7 +54,7 @@ func _ready() -> void:
 	slider.value_changed.connect(adjust)
 	var buttons := HBoxContainer.new()
 	column.add_child(buttons)
-	var measure := Button.new()
+	measure = Button.new()
 	measure.text = "Ukur dengan pemberat"
 	measure.custom_minimum_size.y = 48
 	buttons.add_child(measure)
@@ -68,6 +79,10 @@ func probe() -> void:
 	refresh()
 
 func advance() -> void:
+	if stage < 3:
+		stage += 1
+		refresh()
+		return
 	if not measured or Depth.plumb_state(Depth.depth_at(targets[target_index]), rig_length) != "upright":
 		return
 	if target_index == targets.size() - 1:
@@ -79,8 +94,20 @@ func advance() -> void:
 	refresh()
 
 func refresh() -> void:
+	illustration.visible = stage == 0
+	diagram.visible = stage > 0
+	slider.visible = stage == 3
+	measure.visible = stage == 3
+	if stage < 3:
+		title.text = ["1/4 · Kenali Lele", "2/4 · Rangkaian pancing", "3/4 · Demonstrasi kedalaman"][stage]
+		feedback.text = ["Kak Bima: Lele sering mencari makanan dekat dasar. Kita belajar mengukur kolam agar umpan berada di area yang sesuai.", "Kak Bima: Stopper membatasi jarak kambangan ke kail. Pemberat ukur membantu menemukan dasar; lepaskan setelah mengukur.", "Kak Bima: Jika setelan terlalu pendek, pemberat menarik kambangan tenggelam. Jika terlalu panjang, senar kendur. Cari posisi tegak."][stage]
+		next_button.disabled = false
+		next_button.text = "Lanjut" if stage < 2 else "Mulai praktik"
+		diagram.queue_redraw()
+		return
+	title.text = "4/4 · Praktik mengukur kedalaman"
 	var state := Depth.plumb_state(Depth.depth_at(targets[target_index]), rig_length)
-	var hint := "Atur stopper, lalu ukur."
+	var hint := "Geser stopper untuk mengubah panjang senar. Tekan Ukur dengan pemberat, lalu amati kambangan."
 	if measured:
 		match state:
 			"submerged": hint = "Kambangan tenggelam. Panjangkan setelan."
@@ -93,17 +120,45 @@ func refresh() -> void:
 
 func draw_diagram() -> void:
 	var s := diagram.size
-	diagram.draw_rect(Rect2(Vector2.ZERO,s),Color("#28565b"))
-	var surface := s.y * 0.2
+	var surface := s.y * .15
+	var floor_y := s.y * .88
+	var font := ThemeDB.fallback_font
+	diagram.draw_rect(Rect2(Vector2.ZERO,s),Color("#18383d"))
+	for i in range(24):
+		var y := surface + (floor_y-surface)*float(i)/24.0
+		diagram.draw_rect(Rect2(0,y,s.x,(floor_y-surface)/24.0+1),Color("#397d83").lerp(Color("#102e32"),float(i)/24.0))
+	diagram.draw_rect(Rect2(0,floor_y,s.x,s.y-floor_y),Color("#554d36"))
+	for i in range(22):
+		var x := s.x*float(i)/22.0
+		diagram.draw_circle(Vector2(x,floor_y+8+sin(float(i)*2.1)*5),7+float(i%4),Color("#77705a"))
 	diagram.draw_line(Vector2(0,surface),Vector2(s.x,surface),Color("#a8d8d4"),2)
-	if not measured:
+	if stage == 2:
+		for i in range(3):
+			var x := s.x*(float(i)+.5)/3.0
+			var py := surface + (35.0 if i==0 else 0.0)
+			draw_rig(Vector2(x,py),floor_y,i==2)
+			diagram.draw_string(font,Vector2(x-65,floor_y-12),["Terlalu pendek","Tepat","Terlalu panjang"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
 		return
 	var state := Depth.plumb_state(Depth.depth_at(targets[target_index]),rig_length)
-	var p := Vector2(s.x*0.5,surface)
-	if state == "submerged":
-		p.y += s.y*0.25
-	if state == "slack":
-		diagram.draw_rect(Rect2(p-Vector2(22,4),Vector2(44,8)),Color("#fac057"))
+	var p := Vector2(s.x*.43,surface)
+	if stage == 3 and measured and state == "submerged":
+		p.y += minf((floor_y-surface)*.65,(Depth.depth_at(targets[target_index])-rig_length)*(floor_y-surface)/2.2)
+	var end_y := floor_y if measured or stage == 1 else minf(floor_y,surface+(floor_y-surface)*rig_length/Depth.depth_at(targets[target_index]))
+	draw_rig(p,end_y,stage==3 and measured and state=="slack")
+	diagram.draw_string(font,Vector2(p.x+35,p.y+10),"Kambangan",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.WHITE)
+	diagram.draw_string(font,Vector2(p.x+35,p.y+38),"Stopper",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("#fac057"))
+	diagram.draw_string(font,Vector2(p.x+35,end_y-24),"Pemberat ukur",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
+	diagram.draw_string(font,Vector2(p.x+35,end_y-5),"Kail",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
+
+func draw_rig(p: Vector2, end_y: float, slack: bool) -> void:
+	var end := Vector2(p.x,end_y-6)
+	if slack:
+		diagram.draw_polyline(PackedVector2Array([p,Vector2(p.x+25,end_y-35),end]),Color("#d8e6df"),2)
+		diagram.draw_rect(Rect2(p-Vector2(18,4),Vector2(36,8)),Color("#fac057"))
 	else:
-		diagram.draw_rect(Rect2(p-Vector2(4,22),Vector2(8,44)),Color("#fac057"))
-		diagram.draw_rect(Rect2(p-Vector2(4,22),Vector2(8,14)),Color("#e76542"))
+		diagram.draw_line(p,end,Color("#d8e6df"),2)
+		diagram.draw_line(p-Vector2(0,20),p+Vector2(0,20),Color("#fac057"),7)
+		diagram.draw_line(p-Vector2(0,20),p-Vector2(0,7),Color("#e76542"),7)
+	diagram.draw_circle(p+Vector2(0,25),4,Color("#e7a849"))
+	diagram.draw_circle(end-Vector2(0,12),7,Color("#a6a9a3"))
+	diagram.draw_arc(end,6,0,PI*1.5,12,Color("#e1e4df"),2)
