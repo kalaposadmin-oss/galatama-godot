@@ -35,7 +35,7 @@ func _draw() -> void:
 			lesson.Stage.FIGHT: info = "Gulung saat tarikan reda. Lepas reel saat ikan lari. Tekan SEROK saat ikan dekat."
 			lesson.Stage.NET: info = "Serok sedang mengangkat ikan."
 			lesson.Stage.ASSISTED: info = "Coba tangkap 1 nila. Bantuan biasa aktif, tanpa freeze."
-			lesson.Stage.CHALLENGE: info = "Tangkapan %d/5. Gunakan teknik yang sudah dipelajari." % lesson.progress.snapshot("nila").challenge_catches
+			lesson.Stage.CHALLENGE: info = lesson.challenge_hint()
 	var row := ""
 	var y := 126
 	for word in info.split(" "):

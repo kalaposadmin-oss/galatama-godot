@@ -2,12 +2,13 @@ extends "res://systems/tutorial/nila_practice.gd"
 ## Only this school route freezes simulation; free practice remains untouched.
 const Lesson = preload("res://systems/tutorial/guided_lesson.gd")
 const LessonHUD = preload("res://ui/tutorial/guided_hud.gd")
+@export var challenge_replay := false
 var lesson: Lesson
 var lesson_hud: Control
 
 func _ready() -> void:
 	super._ready()
-	lesson = Lesson.new(sim,tutorial_session.progress)
+	lesson = Lesson.new(sim,tutorial_session.progress,challenge_replay)
 	lesson_hud = LessonHUD.new()
 	hud.get_parent().add_child(lesson_hud)
 	lesson_hud.game = self

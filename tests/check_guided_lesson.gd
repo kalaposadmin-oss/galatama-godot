@@ -1,5 +1,6 @@
 extends SceneTree
 const Progress = preload("res://systems/tutorial/tutorial_progress.gd")
+const Encounters = preload("res://resources/tutorial/nila_challenge_profiles.gd")
 const Lesson = preload("res://systems/tutorial/guided_lesson.gd")
 const Checkpoint = preload("res://systems/tutorial/fishing_checkpoint.gd")
 var failures := 0
@@ -176,8 +177,10 @@ func run() -> void:
 		sim.current = Vector3(.011,0,-.017)
 		sim.set_aim(Vector3(-1.5,0,-7))
 		sim.cast(.46)
+		if catch_index>0:
+			check(sim.profile.name==Encounters.slot(catch_index-1).name,"Actual challenge slot "+str(catch_index))
 		for i in 9000:
-			if sim.phase=="bite" and sim.elapsed>.96: sim.strike()
+			if sim.phase=="bite" and sim.elapsed>.28: sim.strike()
 			if sim.phase=="fight":
 				sim.rod_side=clampf(-sim.fish.x*.3,-1,1)
 				sim.rod_lift=.55
@@ -190,11 +193,39 @@ func run() -> void:
 			check(lesson.frozen=="assisted_done","Assisted completion prompt")
 			click_continue()
 			check(lesson.stage==Lesson.Stage.CHALLENGE,"Challenge starts")
+			sim.cast(sim.ideal_power())
+			for i in 1200:
+				advance_native()
+				if sim.phase=="taste": break
+			sim.strike()
+			lesson.observe()
+			check(not sim.result_ok and lesson.challenge_count==0 and sim.challenge_profile.name==Encounters.slot(0).name,"Failed attempt does not skip encounter")
+			sim.reset()
 		elif catch_index<5:
 			check(lesson.frozen.is_empty(),"Challenge has no teaching freeze")
 			check(not Progress.new().is_unlocked("lele"),"No early unlock")
 	var saved := Progress.new()
 	check(lesson.frozen=="complete" and saved.snapshot("nila").challenge_catches==5 and saved.snapshot("nila").completed,"Five actual captures finish class")
 	check(saved.snapshot("nila").best_score>=0 and saved.snapshot("nila").best_score<=100 and saved.is_unlocked("lele"),"Evaluation and unlock saved")
+	# Existing completed players can actually replay from the school's button.
+	click_continue()
+	await scene_changed
+	var school = current_scene
+	var replay_touch := InputEventScreenTouch.new()
+	replay_touch.pressed = true
+	replay_touch.position = school.screen_point(school.replay_button_rect().get_center())
+	school._gui_input(replay_touch)
+	await scene_changed
+	game = current_scene
+	game.set_physics_process(false)
+	game.set_process(false)
+	lesson = game.lesson
+	sim = game.sim
+	check(game.name=="NilaChallengeReplay" and lesson.replay_challenge and lesson.challenge_count==0,"Completed class replay starts from first fish")
+	click_continue()
+	sim.rng.seed=722
+	sim.cast(sim.ideal_power())
+	check(sim.profile.name==Encounters.slot(0).name and Progress.new().is_unlocked("lele"),"Replay actual first profile, unlock remains")
+	check(Progress.new().snapshot("nila").best_score==saved.snapshot("nila").best_score,"Previous best score is preserved")
 	print("GUIDED LESSON | ",checks," checks | ",failures," failures")
 	quit(1 if failures else 0)

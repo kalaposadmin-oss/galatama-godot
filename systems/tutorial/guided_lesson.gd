@@ -1,5 +1,6 @@
 extends RefCounted
 ## Tutorial-specific state and feedback, independent of rendering/input.
+const Encounters = preload("res://resources/tutorial/nila_challenge_profiles.gd")
 const Checkpoint = preload("res://systems/tutorial/fishing_checkpoint.gd")
 const TARGET := Vector3(-1.5, 0, -6)
 const SCORE_SCALE := 3.5
@@ -16,18 +17,30 @@ var sim: FishingSim
 var showed_nibble := false
 var net_available := false
 var challenge_attempt_start := 0
+var challenge_count := 0
+var challenge_total := 0
+var replay_challenge := false
 var challenge_last_landed := 0
 var storage_warning := ""
 signal changed
 
-func _init(s: FishingSim, store) -> void:
+func _init(s: FishingSim, store, replay: bool = false) -> void:
 	sim = s
 	progress = store
 	message = "Ketuk lingkaran hijau pada air atau arahkan joystick."
 	var saved: Dictionary = progress.snapshot("nila")
-	if saved.missions.size() == 6 and not saved.completed:
+	if replay and saved.completed:
+		replay_challenge = true
+		stage = Stage.CHALLENGE
+		frozen = "resume_challenge"
+		message = "Ulangi lima karakter nila. Kelulusan dan rekor lama tetap aman."
+		prepare_encounter()
+	elif saved.missions.size() == 6 and not saved.completed:
 		if saved.challenge_catches > 0:
 			stage = Stage.CHALLENGE
+			challenge_count = int(saved.challenge_catches)
+			challenge_total = int(saved.get("challenge_score_total",0))
+			prepare_encounter()
 			frozen = "resume_challenge"
 			message = "Lanjutkan tantangan. %d/5 nila sudah tersimpan." % saved.challenge_catches
 		else:
@@ -139,11 +152,22 @@ func observe() -> void:
 				var attempts := maxi(1,sim.casts-challenge_attempt_start)
 				challenge_attempt_start = sim.casts
 				var score := capture_score(attempts)
-				var err: Error = progress.record_challenge_catch("nila",score)
+				var err: Error = OK if replay_challenge else progress.record_challenge_catch("nila",score)
 				if err != OK:
 					storage_warning = "Progres belum tersimpan: "+error_string(err)
-				elif int(progress.snapshot("nila").challenge_catches) >= CHALLENGE_TARGET:
-					finish_challenge()
+				else:
+					challenge_count += 1
+					challenge_total += score
+					if challenge_count >= CHALLENGE_TARGET:
+						finish_challenge()
+					else:
+						prepare_encounter()
+
+func prepare_encounter() -> void:
+	sim.challenge_profile = Encounters.slot(challenge_count)
+
+func challenge_hint() -> String:
+	return "%d/5 tertangkap · Ikan %d: %s" % [challenge_count,mini(challenge_count+1,5),String(sim.challenge_profile.get("skill","Gunakan teknik memancing"))]
 
 func capture_score(attempts: int) -> int:
 	# Initial evaluation tuning, only for school; not a gameplay parameter.
@@ -152,8 +176,7 @@ func capture_score(attempts: int) -> int:
 	return clampi(roundi((25*cast_accuracy+20*sim.hook_quality+25*safety+15+15.0/attempts)),0,100)
 
 func finish_challenge() -> void:
-	var entry: Dictionary = progress.snapshot("nila")
-	var score := roundi(float(entry.get("challenge_score_total",0))/CHALLENGE_TARGET)
+	var score := roundi(float(challenge_total)/CHALLENGE_TARGET)
 	var err: Error = progress.finish("nila",score)
 	if err != OK:
 		storage_warning = "Progres belum tersimpan: "+error_string(err)
@@ -183,7 +206,10 @@ func resume() -> void:
 		challenge_attempt_start = sim.casts
 		challenge_last_landed = sim.landed
 		sim.reset()
-		if int(progress.snapshot("nila").challenge_catches) >= CHALLENGE_TARGET:
+		challenge_count = int(progress.snapshot("nila").challenge_catches)
+		challenge_total = int(progress.snapshot("nila").get("challenge_score_total",0))
+		prepare_encounter()
+		if challenge_count >= CHALLENGE_TARGET:
 			finish_challenge()
 	changed.emit()
 

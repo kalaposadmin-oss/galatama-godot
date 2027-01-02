@@ -87,6 +87,9 @@ var goal_met := false
 var last_capture: Dictionary = {}
 var log: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
+# Optional, set only by the ordered school challenge. Empty keeps the original RNG path.
+var challenge_profile: Dictionary = {}
+var false_taste_cycles := 0
 
 func _init() -> void:
 	rng.randomize()
@@ -180,6 +183,19 @@ func predict_landing(strength: float) -> Vector3:
 	return landing
 
 func pick_profile() -> void:
+	if not challenge_profile.is_empty():
+		profile_id = int(challenge_profile.base_id)
+		profile = Profiles.DATA[profile_id].duplicate(true)
+		for key in ["name","taste","nips","power","endurance","run","rest","moves"]:
+			profile[key] = challenge_profile[key]
+		var bounds: Vector2 = challenge_profile.weight
+		fish_weight = snappedf(rng.randf_range(bounds.x,bounds.y),.01)
+		weight_force = sqrt(fish_weight / .85)
+		fish_power = float(profile.power) * rng.randf_range(.94,1.06) * lerpf(1.0,weight_force,.72)
+		false_taste_cycles = int(challenge_profile.false_cycles)
+		move_bag.clear()
+		final_surge = false
+		return
 	if bag.is_empty():
 		bag.assign([0,1,2,3])
 	profile_id = bag.pop_at(rng.randi_range(0,bag.size()-1))
@@ -218,7 +234,7 @@ func cast(strength: float) -> void:
 	for i in range(int(profile.nips)):
 		taste_centers.append(taste_time*(float(i)+rng.randf_range(.22,.68))/float(profile.nips))
 	var windows := [Vector2(1.35,2.15), Vector2(1.9,2.8), Vector2(1.1,1.8), Vector2(.85,1.45)]
-	var window: Vector2 = windows[profile_id]
+	var window: Vector2 = windows[profile_id] if challenge_profile.is_empty() else challenge_profile.window
 	bite_time = rng.randf_range(window.x,window.y)
 	bite_side = -1.0 if rng.randf()<.5 else 1.0
 	fish = target_landing + Vector3(rng.randf_range(-1.6,1.6), -0.77, rng.randf_range(-1.9,-1.0))
@@ -259,7 +275,7 @@ func strike() -> void:
 		set_phase("fight")
 		update_rod(.05)
 		line_length = rod_tip.distance_to(fish) + .025
-		begin_move("side" if profile_id==2 else ("dive" if profile_id==1 else "run"))
+		begin_move(("side" if profile_id==2 else ("dive" if profile_id==1 else "run")) if challenge_profile.is_empty() else String(challenge_profile.first_move))
 	elif phase in ["wait","taste","approach","settle"]:
 		fail("Terlalu awal. Ikan belum membawa umpan.","Bedakan sentakan pendek dan tarikan menetap.")
 
@@ -383,6 +399,8 @@ func update_bite(dt: float) -> void:
 		3:
 			down = .135+.12*p
 			speed = .46
+	if not challenge_profile.is_empty():
+		down *= float(challenge_profile.dip)
 	var pull_dir := Vector3(bite_side*(1.0 if profile_id==2 else .46),0,-.63).normalized()
 	bite_target = bite_origin + pull_dir * (0.09 + speed*minf(elapsed,2.2))
 	bob = Vector3(bite_target.x,water_y(bite_target)-down*force,bite_target.z)
@@ -414,12 +432,13 @@ func update_wait(dt: float) -> void:
 	elif phase=="taste":
 		for i in range(taste_centers.size()):
 			var nip := exp(-pow((elapsed-taste_centers[i])/.085,2))
-			dip += nip*minf(.065,.026+.012*i)
+			dip += nip*minf(.065,.026+.012*i) * (1.0 if challenge_profile.is_empty() else float(challenge_profile.nip_scale))
 			drift.x += bite_side*nip*.045
 		tension=lerpf(tension,dip*13,minf(dt*21,1.0))
 		move_fish(hook+Vector3(.05,-.02,-.04),.30,dt)
 		if elapsed>=taste_time:
-			if rng.randf()<.12:
+			if false_taste_cycles > 0 or rng.randf()<.12:
+				false_taste_cycles = maxi(0,false_taste_cycles-1)
 				wait_time=rng.randf_range(1.4,3.2)
 				set_phase("wait")
 			else:

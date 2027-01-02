@@ -42,6 +42,10 @@ func button_rect(index: int) -> Rect2:
 	var r: Rect2 = CARDS[index]
 	return Rect2(r.position + Vector2(20, 380), Vector2(r.size.x - 40, 54))
 
+func replay_button_rect() -> Rect2:
+	var r := button_rect(0)
+	return Rect2(r.position+Vector2(126,0),Vector2(r.size.x-126,r.size.y))
+
 func panel(rect: Rect2, fill: Color, border: Color, radius: int = 14) -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
@@ -113,6 +117,14 @@ func _draw() -> void:
 		text_at(detail, pos+Vector2(20,366), 15, MUTED)
 		var enabled: bool = not locked and lesson.id == "nila" and progress.load_error == OK
 		var button := button_rect(i)
+		if enabled and entry.completed:
+			var guide := Rect2(button.position,Vector2(118,button.size.y))
+			panel(guide,Color("#294437"),Color("#4a6355"),11)
+			center("PANDUAN",guide,16,WHITE)
+			var replay := replay_button_rect()
+			panel(replay,GOLD,GOLD,11)
+			center("ULANG TANTANGAN",replay,16,Color("#163126"))
+			continue
 		panel(button, GOLD if enabled else Color("#294437"), GOLD if enabled else Color("#4a6355"), 11)
 		var label := "TERKUNCI" if locked else ("BELUM TERSEDIA" if not enabled else ("ULANG PANDUAN" if entry.completed else "LANJUT BELAJAR" if entry.started else "MULAI BELAJAR"))
 		center(label, button, 20, Color("#163126") if enabled else MUTED)
@@ -136,6 +148,11 @@ func activate(index: int) -> void:
 	var resume: bool = saved.missions.size() == 6 and not saved.completed
 	get_tree().change_scene_to_file("res://scenes/tutorial/nila_guided.tscn" if resume else "res://scenes/tutorial/nila_intro.tscn")
 
+func replay_challenge() -> void:
+	if navigating or not progress.snapshot("nila").completed or progress.load_error != OK: return
+	navigating = true
+	get_tree().change_scene_to_file("res://scenes/tutorial/nila_challenge_replay.tscn")
+
 func go_back() -> void:
 	if navigating: return
 	navigating = true
@@ -146,6 +163,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var p: Vector2 = (event.position-origin())/scale_factor()
 	if BACK.has_point(p): go_back()
+	elif progress.snapshot("nila").completed and replay_button_rect().has_point(p): replay_challenge()
 	else:
 		for i in CARDS.size():
 			if CARDS[i].has_point(p): activate(i)
@@ -157,6 +175,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_ESCAPE: go_back()
 		KEY_LEFT: selected = maxi(0,selected-1); queue_redraw()
 		KEY_RIGHT: selected = mini(CARDS.size()-1,selected+1); queue_redraw()
-		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: activate(selected)
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			if selected==0 and progress.snapshot("nila").completed: replay_challenge()
+			else: activate(selected)
 		_: return
 	get_viewport().set_input_as_handled()

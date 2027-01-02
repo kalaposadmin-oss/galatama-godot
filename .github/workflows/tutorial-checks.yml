@@ -54,7 +54,7 @@ jobs:
           godot --headless --path . --export-pack Web "$pack" 2>&1 | tee "$pack_dir/export.log"
           if grep -Eq 'SCRIPT ERROR|Parse Error|^ERROR:' "$pack_dir/export.log"; then exit 1; fi
           cd "$pack_dir"
-          for script in check_tutorial_foundation.gd check_tutorial_route.gd check_tutorial_web_storage.gd check_guided_lesson.gd; do
+          for script in check_tutorial_foundation.gd check_tutorial_route.gd check_tutorial_web_storage.gd check_guided_lesson.gd check_nila_challenge.gd; do
             export XDG_DATA_HOME=$(mktemp -d)
             timeout 90 godot --headless --main-pack "$pack" --script "$GITHUB_WORKSPACE/tests/$script" 2>&1 | tee "$script.log"
             if grep -Eq 'SCRIPT ERROR|Parse Error|^ERROR:' "$script.log"; then exit 1; fi

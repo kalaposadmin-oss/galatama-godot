@@ -48,7 +48,7 @@ def build(dest: Path, runtime: Path):
                 raise RuntimeError('Godot build failed')
     # The source tests are not enough: run actual navigation/checkpoints from
     # the binary exported resources, not from the editor project directory.
-    for test in ('check_tutorial_foundation.gd', 'check_tutorial_route.gd', 'check_tutorial_web_storage.gd', 'check_guided_lesson.gd'):
+    for test in ('check_tutorial_foundation.gd', 'check_tutorial_route.gd', 'check_tutorial_web_storage.gd', 'check_guided_lesson.gd', 'check_nila_challenge.gd'):
         with tempfile.TemporaryDirectory(prefix='galatama-pack-test-') as tmp:
             env = dict(os.environ, XDG_DATA_HOME=str(Path(tmp) / 'data'))
             r = subprocess.run(['godot','--headless','--main-pack',str(dest/'index.pck'),

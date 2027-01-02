@@ -57,3 +57,34 @@ latihan dan tantangan lima nila, nilai, unlock. Uji ulang PCK wajib karena bug
 serialisasi resource ekspor sebelumnya. Tes route lama tetap memeriksa 1.942
 frame sim identik pada jalur praktik lama; tidak digantikan oleh dummy.
 Tes headless bukan pengukuran GPU HP fisik.
+
+## Revisi tantangan lima karakter (review 2 Januari 2027)
+Tantangan tidak lagi memilih acak dari empat profil latihan biasa. Resource
+`resources/tutorial/nila_challenge_profiles.gd` menentukan urutan berdasarkan
+jumlah ikan yang **berhasil diangkat**. Satu kegagalan tidak mengganti slot.
+Variasi RNG berat, waktu, arah dan gerak tetap aktif di dalam setiap slot.
+
+| Urutan | Karakter | Berat awal | Bukti mekanik |
+|---|---|---|---|
+| 1 | Nila pemula | 0,40–0,60 kg | 1 kedutan, jendela 2,5–3,2 dtk, stamina rendah |
+| 2 | Nila pencicip | 0,55–0,80 kg | 5 kedutan kecil, minimal satu siklus mencicip lalu pergi; jendela 1,55–2,05 dtk |
+| 3 | Nila berat | 1,35–1,65 kg | tarikan dalam, kekuatan/stamina tinggi, drag ketat berisiko aus/putus |
+| 4 | Nila gesit | 0,72–0,98 kg | tarikan samping, lari pendek berulang, jendela 0,95–1,35 dtk |
+| 5 | Nila licik | 0,95–1,25 kg | 4 kedutan, siklus palsu, jendela 0,90–1,30 dtk, kombinasi lari/samping/selam |
+
+Rentang merupakan tuning prototipe, bukan fakta biologis. Sentak sebelum
+`can_strike()` tetap gagal melalui simulasi asli. Tidak ada freeze pada
+tantangan. Hanya parameter encounter dari kelas yang diinjeksikan ke FishingSim;
+algoritma drag, tegangan, putus, gerak ikan, reel, landing dan profil bebas
+tetap sama ketika parameter opsional kosong.
+
+Pemain yang sudah lulus dapat menekan **ULANG TANTANGAN** pada kartu Nila
+untuk melihat kelima karakter sejak awal, tanpa mereset kelulusan Lele atau
+rekor. Replay memiliki progres sesi (jika keluar, ulang dari ikan pertama);
+nilai akhirnya dapat meningkatkan best score, tidak menurunkannya. Progres
+tantangan pertama yang sudah tersimpan tetap dilanjutkan berdasarkan hitungan.
+
+Pengujian `check_nila_challenge.gd`: 10 seed per karakter, dengan driver
+teknik tepat semua 50 tangkapan berhasil; drag ketat + terus menggulung membuat
+10/10 nila berat gagal senar dibanding 0/10 nila pemula. Ini tes deterministik
+headless, bukan jaminan keberhasilan pemain atau performa HP fisik.
