@@ -2,6 +2,7 @@ extends Node3D
 
 const Sim = preload("res://scripts/fishing_sim.gd")
 const Fish = preload("res://scripts/fish_model.gd")
+const TackleAssets = preload("res://scripts/assets/fishing_tackle_factory.gd")
 const HUD = preload("res://scripts/fishing_hud.gd")
 var sim := Sim.new()
 var camera: Camera3D
@@ -253,15 +254,7 @@ func build_tackle() -> void:
 	sphere(reel_wheel,Vector3(0.13,0.09,0.035),Vector3(0.088,0.045,0.05),black)
 	for i in range(5):
 		rings.append(ring(self,Vector3.ZERO,0.013-i*0.0018,0.017-i*0.0018,metal))
-	bobber=Node3D.new()
-	add_child(bobber)
-	var red:=material(Color(0.98,0.18,0.08),0.05,0.32,true)
-	var yellow:=material(Color(0.98,0.80,0.12),0.05,0.36,true)
-	var lower:=material(Color(0.10,0.28,0.13),0.0,0.6)
-	tube(bobber,Vector3(0,-0.10,0),Vector3(0,0.005,0),0.011,lower,0.024)
-	tube(bobber,Vector3(0,0.005,0),Vector3(0,0.062,0),0.024,yellow,0.018)
-	tube(bobber,Vector3(0,0.062,0),Vector3(0,0.144,0),0.018,red,0.012)
-	tube(bobber,Vector3(0,0.144,0),Vector3(0,0.177,0),0.012,red,0.004)
+	bobber=TackleAssets.make_training_float(self)
 	bait=Node3D.new()
 	add_child(bait)
 	sphere(bait,Vector3.ZERO,Vector3(0.033,0.025,0.032),material(Color(0.62,0.40,0.14)))
@@ -451,7 +444,7 @@ func update_visuals(dt: float) -> void:
 	curve_mesh(leader.mesh as ArrayMesh,leader_points,0.0018,0.0018,4)
 	fish_obj.visible=sim.fish_visible
 	if sim.fish_visible:
-		fish_obj.set_species("Lele" if sim.lele_slot >= 0 else "Nila")
+		fish_obj.set_species(sim.species_name())
 		var dir:=sim.fish_heading
 		var swim: float = (.24+sim.effort*.92) if sim.phase=="fight" else (.31*(1.0-smoothstep(.70,2.35,sim.elapsed))+.06 if sim.phase=="landing" else .06)
 		fish_obj.pose_at(sim.fish,dir,sim.clock,swim,0.86+sim.fish_weight*0.32)

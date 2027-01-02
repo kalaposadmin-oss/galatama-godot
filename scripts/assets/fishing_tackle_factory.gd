@@ -162,6 +162,23 @@ static func make_hook(parent: Node3D, origin: Vector3, scale_factor: float, meta
 	cylinder_between(hook, Vector3(0.067, -0.082, 0.0), Vector3(0.092, -0.052, 0.0), 0.007, 0.0015, metal, 8)
 	return hook
 
+# Exact geometry/materials from the approved first-person training float.
+# Reused by the depth teaching view; the player rig is unchanged.
+static func make_training_float(parent: Node3D) -> Node3D:
+	var root := Node3D.new()
+	root.name = "TrainingFloat"
+	parent.add_child(root)
+	var red := material(Color(.98,.18,.08),.05,.32)
+	var yellow := material(Color(.98,.80,.12),.05,.36)
+	var green := material(Color(.10,.28,.13),0.0,.6)
+	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	yellow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cylinder_between(root,Vector3(0,-.10,0),Vector3(0,.005,0),.011,.024,green,16).mesh.rings = 4
+	cylinder_between(root,Vector3(0,.005,0),Vector3(0,.062,0),.024,.018,yellow,16).mesh.rings = 4
+	cylinder_between(root,Vector3(0,.062,0),Vector3(0,.144,0),.018,.012,red,16).mesh.rings = 4
+	cylinder_between(root,Vector3(0,.144,0),Vector3(0,.177,0),.012,.004,red,16).mesh.rings = 4
+	return root
+
 static func make_float(parent: Node3D, origin: Vector3, mats: Dictionary) -> Node3D:
 	var float_root := Node3D.new()
 	float_root.name = "GalatamaFloat"

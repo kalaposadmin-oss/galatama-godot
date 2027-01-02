@@ -102,6 +102,9 @@ var lele_bottom := 1.8
 var lele_pattern := ""
 var lele_recent: Array[String] = []
 
+func species_name() -> String:
+	return "Lele" if lele_slot >= 0 else "Nila"
+
 func configure_lele(slot: int, rig_length: float) -> void:
 	lele_slot = clampi(slot, 0, LeleBehavior.PROFILES.size()-1)
 	lele_rig_length = clampf(rig_length, .5, 2.5)
@@ -736,7 +739,7 @@ func step(dt: float) -> void:
 			if elapsed>=2.35:
 				landed += 1
 				result_ok=true
-				result="Lele" if lele_slot >= 0 else "Nila"
+				result=species_name()
 				best_weight=maxf(best_weight,fish_weight)
 				match goal_id:
 					0:

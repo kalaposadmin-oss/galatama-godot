@@ -35,6 +35,9 @@ func run() -> void:
 		tap(ui,ui.NEXT.get_center())
 		await process_frame
 		check(ui.stage==3,"Depth comparison")
+		check(is_instance_valid(ui.tackle_atlas) and ui.tackle_atlas.get_node_or_null("Models/TrainingFloat") != null,"Approved gameplay float reused in chart atlas")
+		check(ui.tackle_atlas.size==Vector2i(384,256) and ui.tackle_atlas.own_world_3d,"Small independent transparent tackle atlas")
+		check(ui.tackle_atlas.render_target_update_mode!=SubViewport.UPDATE_ALWAYS,"Atlas is not rendering continuously")
 		tap(ui,ui.NEXT.get_center())
 		await process_frame
 		check(ui.stage==4,"Interactive practice")
@@ -92,6 +95,9 @@ func run() -> void:
 	var practice = current_scene
 	check(practice.name=="LelePractice" and practice.sim.lele_slot>=0,"Actual Lele gameplay opens")
 	check(is_equal_approx(practice.sim.lele_rig_length,selected_length),"Final measured stopper carried into practice")
+	check(practice.hud.capture_species(practice.sim)=="LELE","Catch card names Lele, not Nila")
+	check(practice.hud.pond_title(practice.sim,"Teduh")=="KOLAM LELE  ·  TEDUH","Pond title follows active species")
+	check(practice.hud.LELE_COACH_RECT.position.y>63 and practice.hud.LELE_COACH_RECT.end.x<980,"Coach panel clears header and right controls")
 	practice.set_physics_process(false)
 	practice.set_process(false)
 	var viewport_size := root.get_visible_rect().size
@@ -104,5 +110,23 @@ func run() -> void:
 	var before: float = practice.sim.lele_rig_length
 	practice._input(plus)
 	check(is_equal_approx(practice.sim.lele_rig_length,before),"Touch stopper cannot alter cast in progress")
+	practice.save_error=OK
+	practice.guided_done=true
+	practice.challenge_done=false
+	practice.challenge_slot=0
+	check(practice.tutorial_stage()=="Tantangan 1/5","Coach shows first challenge")
+	practice.sim.result_ok=true
+	practice.result_stage=practice.tutorial_stage()
+	practice.challenge_slot=1
+	check(practice.tutorial_result_status()=="Tantangan 1/5 selesai · 1/5 Lele tertangkap","Result preserves completed challenge")
+	check(practice.tutorial_stage()=="Tantangan 2/5","Next challenge progresses")
+	practice.sim.result_ok=false
+	check(practice.tutorial_result_status()=="Tantangan 2/5 · Coba lagi","Failure repeats same challenge")
+	practice.challenge_done=true
+	practice.challenge_slot=5
+	practice.final_score=85
+	check(practice.tutorial_result_status()=="5/5 Lele tertangkap · Nilai 85/100","Completed challenge shows evaluation")
+	var nila = preload("res://scripts/fishing_sim.gd").new()
+	check(practice.hud.capture_species(nila)=="NILA" and practice.hud.pond_title(nila,"Tepi")=="KOLAM NILA  ·  TEPI","Nila identity remains unchanged")
 	print("Lele depth UI: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)

@@ -7,8 +7,8 @@ const LELE_TOPICS := [
 	["Kenalan dengan Lele", "Halo, aku Bima. Kamu sudah bisa mancing nila. Sekarang kita belajar mencari dasar kolam, karena lele sering mencari makanan di dekat dasar."],
 	["Kenali ikan", "Lele punya sungut untuk mencari makanan. Umpan yang terlalu jauh dari dasar bisa kurang menarik. Kita ukur dulu, bukan asal lempar."],
 	["Rangkaian pancing", "Stopper menentukan jarak kambangan ke kail. Geser stopper menjauh dari kail untuk memperpanjang setelan. Pemberat ukur dipasang sementara di kail."],
-	["Baca kambangan", "Dengan pemberat ukur yang cukup berat, kambangan tenggelam jika setelan pendek. Jika terlalu panjang, kambangan rebah atau senar kendur. Cari posisi tegak."],
-	["Coba ukur sendiri", "Geser stopper atau tekan +/−. Amati perubahan senar, lalu tekan UKUR untuk memastikan. Cari kambangan tegak di tiga titik kolam."]
+	["Baca kambangan", "Saat tepat, bagian hijau berada di air; batas kuning-hijau sejajar permukaan. Setelan pendek menenggelamkan kambangan. Terlalu panjang membuatnya miring dan senar kendur."],
+	["Coba ukur sendiri", "Geser stopper atau tekan +/−. Cari batas kuning-hijau sejajar air, dengan senar lurus. Tekan UKUR untuk memastikan di tiga titik kolam."]
 ]
 const CHART := Rect2(526,101,722,497)
 const TRACK := Rect2(585,623,464,44)
@@ -26,6 +26,57 @@ var demo_case := 0
 var demo_time := 0.0
 const PROBE_DURATION := .72
 var probe_progress := 1.0
+# One small transparent atlas rendered once from the real Godot meshes.
+# No additional continuous render pass while measuring or fishing.
+const ATLAS_CELL := Vector2(128,256)
+const ATLAS_WORLD_HEIGHT := .55
+const FLOAT_PIXELS_PER_METER := 245.0
+var tackle_atlas: SubViewport
+
+func prepare_tackle_atlas() -> void:
+	if is_instance_valid(tackle_atlas): return
+	tackle_atlas = SubViewport.new()
+	tackle_atlas.name = "ApprovedTackleDepthAtlas"
+	tackle_atlas.size = Vector2i(384,256)
+	tackle_atlas.own_world_3d = true
+	tackle_atlas.transparent_bg = true
+	tackle_atlas.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(tackle_atlas)
+	var camera := Camera3D.new()
+	tackle_atlas.add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = ATLAS_WORLD_HEIGHT
+	camera.position = Vector3(0,.035,1.5)
+	camera.current = true
+	var light := DirectionalLight3D.new()
+	tackle_atlas.add_child(light)
+	light.rotation_degrees = Vector3(-30,-30,0)
+	light.light_energy = 1.4
+	var environment := WorldEnvironment.new()
+	environment.environment = Environment.new()
+	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.environment.ambient_light_color = Color.WHITE
+	environment.environment.ambient_light_energy = .9
+	tackle_atlas.add_child(environment)
+	var m := Tackle.make_materials()
+	var models := Node3D.new()
+	models.name = "Models"
+	tackle_atlas.add_child(models)
+	var actual_float := Tackle.make_training_float(models)
+	actual_float.position.x = -.275
+	Detail.create_sinker(models,Vector3.ZERO,1.,1,m.sinker,m.metal)
+	Detail.create_hook(models,Vector3(.225,0,0),.65,0,m.metal)
+	# The exact scene meshes are now captured for use as instructional sprites.
+	tackle_atlas.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func draw_tackle(cell: int, at: Vector2, angle: float, pixels_per_meter: float, tint: Color=Color.WHITE) -> void:
+	if not is_instance_valid(tackle_atlas): return
+	var dimensions := Vector2(ATLAS_WORLD_HEIGHT*.5,ATLAS_WORLD_HEIGHT)*pixels_per_meter
+	var offset := Vector2(0,-.035)*pixels_per_meter
+	if cell==2: offset.x += .05*pixels_per_meter
+	draw_set_transform(origin()+at*scale_factor(),angle,Vector2.ONE*scale_factor())
+	draw_texture_rect_region(tackle_atlas.get_texture(),Rect2(-dimensions*.5+offset,dimensions),Rect2(Vector2(cell*ATLAS_CELL.x,0),ATLAS_CELL),tint)
+	draw_set_transform(origin(),0,Vector2.ONE*scale_factor())
 
 func select_stage(index: int) -> void:
 	index = clampi(index,0,LELE_TOPICS.size()-1)
@@ -41,6 +92,8 @@ func select_stage(index: int) -> void:
 	elapsed = 0.0
 	demo_time = 0.0
 	demo_case = 0
+	if stage >= 3:
+		prepare_tackle_atlas()
 	if stage < 3:
 		pivot = Node3D.new()
 		pond.camera.add_child(pivot)
@@ -53,9 +106,11 @@ func select_stage(index: int) -> void:
 		else:
 			var m := Tackle.make_materials()
 			# Actual approved tackle models, enlarged as an instructional close-up.
-			Detail.create_float(model,Vector3(0,.32,0),.78,0,m.float_base,m.float_red,m.float_yellow)
+			var actual_float := Tackle.make_training_float(model)
+			actual_float.position = Vector3(0,.32,0)
+			actual_float.scale = Vector3.ONE*1.8
 			Tackle.cylinder_between(model,Vector3(0,.96,0),Vector3(0,-.92,0),.003,.003,m.line,8)
-			Tackle.sphere(model,Vector3(0,.79,0),Vector3(.035,.06,.035),m.float_yellow,12)
+			Tackle.sphere(model,Vector3(0,.79,0),Vector3(.035,.06,.035),m.metal,12)
 			Detail.create_sinker(model,Vector3(0,-.58,0),.85,1,m.sinker,m.metal)
 			Detail.create_hook(model,Vector3(0,-.78,0),.65,0,m.metal)
 		place_model()
@@ -116,7 +171,7 @@ func _draw() -> void:
 	label(LELE_TOPICS[stage][0],Vector2(32,284),29,WHITE,true)
 	wrapped(LELE_TOPICS[stage][1],Vector2(32,327),440,22)
 	if stage==4:
-		var hint := "Target: ukur titik %d dari %d." % [target_index+1,targets.size()]
+		var hint := {"submerged":"Terlalu pendek · panjangkan setelan.","slack":"Terlalu panjang · pendekkan setelan.","upright":"Posisi ideal · tekan UKUR."}[result_state()] as String
 		if measured and probe_progress < 1.0:
 			hint = "Pemberat turun menuju dasar..."
 		elif measured:
@@ -160,7 +215,7 @@ func draw_depth() -> void:
 	var water := CHART.grow(-16)
 	water.position.y += 62
 	water.size.y -= 110
-	var surface := water.position.y+42
+	var surface := water.position.y+64
 	var bottom := water.end.y-39
 	label("Permukaan air",Vector2(water.position.x,surface-10),15,MUTED)
 	# A lightweight instructional cross-section; not a second gameplay scene.
@@ -185,8 +240,21 @@ func draw_depth() -> void:
 		return
 	var depth := Depth.depth_at(targets[target_index])
 	label("Titik %d/3   ·   Setelan %.2f m" % [target_index+1,rig_length],Vector2(water.position.x,CHART.position.y+44),21,WHITE,true)
-	draw_rig(water.get_center().x,surface,bottom,depth,rig_length,result_state(),true,probe_progress)
-	label("Pemberat ukur",Vector2(water.get_center().x+38,lerpf(surface,bottom-14,smoothstep(0.0,1.0,probe_progress))),15,WHITE)
+	var x := water.get_center().x-48
+	var pose := rig_pose(x,surface,bottom,depth,rig_length,probe_progress)
+	draw_rig(x,surface,bottom,depth,rig_length,result_state(),true,probe_progress)
+	var p: Vector2 = pose.float
+	var axis: Vector2 = pose.axis
+	var stop: Vector2 = p+axis*49
+	var w: Vector2 = pose.weight
+	# Keep captions in distinct rows even if the rig has not settled yet.
+	var stop_label_y := clampf(stop.y-18,surface-8,bottom-125)
+	var float_label_y := clampf(p.y+25,stop_label_y+28,bottom-96)
+	leader_label("Stopper",stop,Vector2(x+128,stop_label_y))
+	leader_label("Kambangan",p+axis*12,Vector2(x+128,float_label_y))
+	leader_label("Pemberat ukur",w-Vector2(0,21),Vector2(x+128,bottom-42))
+	leader_label("Kail",w-Vector2(0,7),Vector2(x+128,bottom-12))
+	label("Batas ideal: kuning bertemu hijau",Vector2(water.position.x+8,bottom+62),15,GOLD,true)
 	label("Geser stopper",Vector2(TRACK.position.x,TRACK.position.y-12),15,GOLD,true)
 	draw_line(Vector2(TRACK.position.x,TRACK.get_center().y),Vector2(TRACK.end.x,TRACK.get_center().y),Color("#4d695b"),8,true)
 	var knob := Vector2(TRACK.position.x+TRACK.size.x*(rig_length-.5)/2.,TRACK.get_center().y)
@@ -202,17 +270,19 @@ func rig_pose(x: float, surface: float, bottom: float, depth: float, length: flo
 	var meters := (bottom-surface)/depth
 	var t := smoothstep(0.0,1.0,progress)
 	var slack := maxf(0.0,length-depth)
-	var float_y := surface + maxf(0.0,depth-length)*meters*t
+	var float_y := surface + maxf(0.0,depth-length-Depth.PLUMB_TOLERANCE)*meters*t
 	var weight_y := lerpf(surface+12,bottom-6.0,t)
 	var p := Vector2(x,float_y)
 	var w := Vector2(x,weight_y)
 	var angle := smoothstep(.03,.65,slack)*PI*.48*t
 	var axis := Vector2(sin(angle),-cos(angle))
-	var bow := Depth.curve_bow(p.distance_to(w),slack*meters)*t
+	var attachment := p-axis*(.10*FLOAT_PIXELS_PER_METER)
+	var line_end := w-Vector2(0,28)
+	var bow := Depth.curve_bow(attachment.distance_to(line_end),slack*meters)*t
 	var points := PackedVector2Array()
 	for i in range(25):
 		var u := float(i)/24.0
-		var q := p.lerp(w,u)
+		var q := attachment.lerp(line_end,u)
 		q.x += sin(PI*u)*bow
 		q.y = minf(q.y,bottom-6.0)
 		points.append(q)
@@ -225,11 +295,19 @@ func draw_rig(x: float, surface: float, bottom: float, depth: float, length: flo
 	var axis: Vector2 = pose.axis
 	var tint := WHITE if emphasis else MUTED
 	draw_polyline(pose.points,tint,2,true)
-	draw_line(p-axis*17,p+axis*23,Color("#ece0a3"),8,true)
-	draw_line(p+axis*7,p+axis*23,Color("#e76846"),7,true)
-	draw_circle(p+axis*28,4,GOLD,true)
-	draw_circle(w-Vector2(0,10),7,Color("#acb4aa"),true)
-	draw_arc(w,5,0,PI*1.5,16,tint,2,true)
+	# Stopper is a separate rubber piece on the main line, not a second float.
+	var stop := p+axis*49
+	draw_line(p+axis*42,stop+axis*7,tint,1.3,true)
+	draw_line(stop-axis*3,stop+axis*3,Color("#171c16"),5,true)
+	draw_line(stop-axis*3,stop+axis*3,Color("#b8bca2"),1,true)
+	draw_tackle(0,p,pose.angle,FLOAT_PIXELS_PER_METER,tint)
+	draw_tackle(1,w-Vector2(0,21),0,112.,tint)
+	draw_tackle(2,w-Vector2(0,7),0,100.,tint)
+
+func leader_label(value: String, at: Vector2, label_at: Vector2) -> void:
+	draw_line(at,Vector2(label_at.x-12,label_at.y-5),Color(.65,.79,.72,.85),1,true)
+	label(value,label_at,15,WHITE)
+
 
 func track_position(p: Vector2) -> void:
 	adjust(.5+2.*clampf((p.x-TRACK.position.x)/TRACK.size.x,0,1))

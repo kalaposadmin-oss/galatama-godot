@@ -51,6 +51,29 @@ func drag_panel(sim: FishingSim) -> void:
 	center("DRAG",1120,94,10,MUTED,true)
 	center(sim.DRAG_NAMES[sim.drag_setting],1120,112,15,GOLD if sim.drag_setting==2 else WHITE,true)
 
+const LELE_COACH_RECT := Rect2(350,76,580,84)
+
+func pond_title(sim: FishingSim, spot_title: String) -> String:
+	return "KOLAM " + sim.species_name().to_upper() + "  ·  " + spot_title.to_upper()
+
+func capture_species(sim: FishingSim) -> String:
+	return sim.species_name().to_upper()
+
+func lele_coach() -> void:
+	panel(LELE_COACH_RECT,Color(.026,.075,.064,.96),Color(.85,.97,.86,.24),12)
+	txt("KAK BIMA  ·  "+game.tutorial_stage(),Vector2(368,101),16,GOLD,true)
+	var row := ""
+	var y := 125
+	for word in String(game.tutorial_hint() if game.help else "Tangkap 5 Lele untuk melanjutkan.").split(" "):
+		var candidate := row + (" " if not row.is_empty() else "") + word
+		if REG.get_string_size(candidate,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x > 542 and not row.is_empty():
+			txt(row,Vector2(368,y),16,WHITE)
+			y += 20
+			row = word
+		else:
+			row = candidate
+	txt(row,Vector2(368,y),16,WHITE)
+
 func result_card(sim: FishingSim) -> void:
 	draw_rect(Rect2(0,0,1280,720),Color(.013,.032,.025,.55))
 	if sim.result_ok:
@@ -59,7 +82,7 @@ func result_card(sim: FishingSim) -> void:
 		panel(Rect2(256,183,428,244),Color(.012,.037,.032),Color(.84,.93,.83,.2),12)
 		if is_instance_valid(zoom_texture):
 			draw_texture_rect(zoom_texture,Rect2(262,190,416,234),false)
-		txt("NILA",Vector2(714,222),26,WHITE,true)
+		txt(capture_species(sim),Vector2(714,222),26,WHITE,true)
 		txt(kg(sim.fish_weight),Vector2(710,280),52,GOLD,true)
 		txt("Berat timbang",Vector2(714,305),14,MUTED)
 		txt("Pola    "+str(sim.profile.name),Vector2(714,342),15,WHITE,true)
@@ -68,13 +91,18 @@ func result_card(sim: FishingSim) -> void:
 		txt("Rekor  "+kg(sim.best_weight),Vector2(714,415),15,WHITE,true)
 		draw_line(Vector2(256,441),Vector2(1024,441),Color(.8,.9,.8,.14),1)
 		center(sim.result_tip,640,466,16,WHITE,true)
-		center(("Latihan tercapai" if sim.goal_met else "Target belum tercapai")+": "+sim.goal_label(),640,492,13,Color(.62,.90,.72) if sim.goal_met else MUTED)
+		if sim.lele_slot >= 0 and game.has_method("tutorial_result_status"):
+			center(game.tutorial_result_status(),640,492,15,GOLD,true)
+		else:
+			center(("Latihan tercapai" if sim.goal_met else "Target belum tercapai")+": "+sim.goal_label(),640,492,13,Color(.62,.90,.72) if sim.goal_met else MUTED)
 		center("Tangkapan sesi %d  /  %d lemparan" % [sim.landed,sim.casts],640,518,13,MUTED)
 	else:
 		panel(Rect2(250,241,780,383),Color(.025,.074,.064,.98),Color(.86,.92,.80,.32),20)
 		center("IKAN LOLOS",640,287,26,GOLD,true)
 		center(sim.result,640,351,20,WHITE,true)
 		center(sim.result_tip,640,386,16,MUTED)
+		if sim.lele_slot >= 0 and game.has_method("tutorial_result_status"):
+			center(game.tutorial_result_status(),640,425,15,GOLD,true)
 		center("Tangkapan sesi %d  /  %d lemparan" % [sim.landed,sim.casts],640,452,15,MUTED)
 	panel(Rect2(450,548,380,58),Color(.91,.72,.34),Color(.98,.88,.58),12)
 	center("MANCING LAGI",640,583,19,Color(.09,.14,.10),true)
@@ -114,7 +142,7 @@ func _draw() -> void:
 	txt("TIRTA DESA",Vector2(207,44),13,MUTED,true)
 	var spot_title: String=sim.spot_name(sim.aim) if sim.phase in ["ready","charging"] else sim.spot
 	panel(Rect2(500,18,280,45),Color(.035,.08,.075,.78),Color(.88,.94,.82,.15),20)
-	center(("KOLAM LELE  ·  " if sim.lele_slot >= 0 else "KOLAM NILA  ·  ")+spot_title.to_upper(),640,45,15,WHITE,true)
+	center(pond_title(sim,spot_title),640,45,15,WHITE,true)
 	if sim.phase=="ready":
 		panel(Rect2(800,18,152,45),DARK,Color(.88,.94,.82,.22),13)
 		center("CATATAN",876,44,13,WHITE,true)
@@ -134,7 +162,7 @@ func _draw() -> void:
 		txt("Sentuh air atau geser joystick.",Vector2(34,128),14,MUTED)
 		txt("Tarik ke belakang, ayun, lepas.",Vector2(34,150),14,MUTED)
 		txt("Spot: kiri teduh · dekat tepi",Vector2(34,177),13,GOLD)
-		if sim.lele_slot < 0 or sim.phase != "ready":
+		if sim.lele_slot < 0:
 			panel(Rect2(980,130,280,71),DARK,Color(.88,.94,.82,.16),12)
 			if game.has_method("tutorial_cast_title"):
 				txt(game.tutorial_cast_title(),Vector2(994,152),11,GOLD,true)
@@ -168,6 +196,8 @@ func _draw() -> void:
 		var split_at := line_text.rfind(" ",mini(38,line_text.length()-1))
 		txt(line_text.substr(0,split_at) if split_at > 0 else line_text,Vector2(994,121),12,WHITE)
 		if split_at > 0: txt(line_text.substr(split_at+1),Vector2(994,138),12,WHITE)
+	if sim.lele_slot >= 0 and sim.phase!="result" and game.has_method("tutorial_stage"):
+		lele_coach()
 	var zoom_on: bool=sim.phase not in ["ready","charging","casting","result","landing"]
 	if zoom_on:
 		var cue: bool=sim.can_strike() and game.help
