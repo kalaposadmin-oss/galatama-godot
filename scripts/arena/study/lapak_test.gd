@@ -24,13 +24,13 @@ func build_zoom() -> void:
 	super.build_zoom()
 	zoom_camera.set_cull_mask_value(2,false)
 
-func curve_mesh(points: Array[Vector3], first: float, last: float, sides: int=6) -> ArrayMesh:
+func curve_mesh(mesh: ArrayMesh, points: Array[Vector3], first: float, last: float, sides: int=6) -> void:
 	if is_equal_approx(first,.023):
 		# Match the approved grip diameter, preserving rod curve and original tip.
 		first = .011
 	elif is_equal_approx(first,.0017) and arms != null:
 		points[0] = Arms.rod_frame(handle.global_transform)*Arms.SPOOL_EXIT
-	return super.curve_mesh(points,first,last,sides)
+	super.curve_mesh(mesh,points,first,last,sides)
 
 func update_visuals(dt: float) -> void:
 	super.update_visuals(dt)
