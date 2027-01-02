@@ -4,13 +4,14 @@
 - Satu lapak first-person sebagai scene terpisah: `res://scenes/assets/angler_lapak_test.tscn`.
 - Geometri tangan, pakaian, reel, dan material diambil dari studi pemancing 3D yang di-ACC. Kepala, leher, torso dan proporsi karakter tidak diubah; tidak ada bot.
 - Ini integrasi visual rig articulated/IK dua ruas (bukan skeleton skinned baru). Gerak reel, ujung joran, tekukan, senar, dan serok bersumber dari sim yang sudah ada, bukan animasi looping studi.
-- Gameplay, tuning, kontrol sentuh, haptic, audio, kamera utama, HUD, kamera zoom, serta scene training utama tidak diubah.
+- Gameplay, tuning, kontrol sentuh, haptic, audio, kamera zoom, HUD, serta scene training utama tidak diubah.
+- Kamera lapak uji lebih lebar (FOV 60° vs 52°) dan sedikit menunduk agar reel tidak terpotong; bidikan tetap menggunakan ray kamera aktual. Proyeksi titik grip, crank, dan tangan kiri diuji pada sembilan kombinasi arah dan power.
 
 ## Alur implementasi
 | Modul | Tanggung jawab |
 | --- | --- |
 | `scripts/training.gd` + `scripts/fishing_sim.gd` | Simulasi, kontrol dan dunia asli; tidak diubah |
-| `scripts/arena/study/lapak_test.gd` | Subclass visual, mengganti handle lama, menyesuaikan radius pangkal rod dan keluar senar dari spool, integrasi serok |
+| `scripts/arena/study/lapak_test.gd` | Subclass visual, kamera 60° dengan bidikan sedikit lebih rendah, mengganti handle lama, menyesuaikan radius pangkal rod dan keluar senar dari spool, integrasi serok |
 | `scripts/arena/study/lapak_arms.gd` | Dua tangan, lengan atas/bawah, IK, reel, rotor serta grip serok; membaca transform dan laju asli |
 | `scripts/arena/study/angler.gd` | Fungsi IK bersama; klip studi lama tetap |
 | `scripts/arena/study/grip.gd` | Varian handle-only supaya tidak ada dua joran; pemanggilan studi lama tetap lengkap |

@@ -4,6 +4,13 @@ extends "res://scripts/training.gd"
 const Arms = preload("res://scripts/arena/study/lapak_arms.gd")
 var arms: Arms
 
+func build_world() -> void:
+	super.build_world()
+	# A modest wider/lower look keeps the reel inside the frame on landscape.
+	# Aim uses the real camera ray as before, so the displayed target stays accurate.
+	camera.fov = 60.0
+	camera.look_at(Vector3(0,-.90,-7.50),Vector3.UP)
+
 func build_tackle() -> void:
 	super.build_tackle()
 	handle.hide()

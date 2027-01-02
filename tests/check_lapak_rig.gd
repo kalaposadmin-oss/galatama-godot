@@ -35,12 +35,25 @@ func run() -> void:
 			triangles+=item.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size()/3
 	check(scene.arms.parts.size()==10 and triangles<22000,"Rig mesh budget")
 	check(not scene.zoom_camera.get_cull_mask_value(2),"Inset must exclude arms")
+	# Verify projected centers across charge/aim extremes, not just mesh validity.
+	for aim in [-6.8,0.,6.8]:
+		for power in [0.,.5,1.]:
+			scene.sim.set_phase("charging")
+			scene.sim.set_aim(Vector3(aim,0,-8.))
+			scene.sim.power=power
+			scene.sim.update_rod(.1)
+			scene.update_visuals(.033)
+			for piece in ["Grip","Crank","Hand1"]:
+				var n: Vector2=scene.camera.unproject_position(scene.arms.parts[piece].global_position)/root.get_visible_rect().size
+				check(n.x>.05 and n.x<.95 and n.y>.1 and n.y<.92,"Tackle outside comfortable camera area")
 	var coverage := {}
 	var results := []
 	var poses := 0
 	var dt := 1./60.
 	for trial in 3:
 		scene.mobile_web = trial==2
+		scene.crank_angle=0.
+		scene.reel_angle=0.
 		var baseline := Sim.new()
 		scene.sim=Sim.new()
 		for s in [baseline,scene.sim]:
