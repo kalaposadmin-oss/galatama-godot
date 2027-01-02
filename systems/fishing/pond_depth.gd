@@ -33,3 +33,10 @@ static func bait_placement(bottom_depth: float, rig_length: float) -> Dictionary
 	elif clearance <= PLUMB_TOLERANCE:
 		mode = "bottom"
 	return {"bait_depth": minf(bottom, length), "clearance": clearance, "slack": slack, "mode": mode}
+
+## Lightweight rounded leader approximation; no rigid-body solver.
+## Chord and slack are in the same unit (meters or screen pixels).
+static func curve_bow(chord: float, slack: float) -> float:
+	var span := maxf(0.0,chord)
+	var excess := maxf(0.0,slack)
+	return .46 * sqrt(excess * (2.0*span + excess))

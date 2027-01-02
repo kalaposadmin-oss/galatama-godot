@@ -114,7 +114,7 @@ func _draw() -> void:
 	txt("TIRTA DESA",Vector2(207,44),13,MUTED,true)
 	var spot_title: String=sim.spot_name(sim.aim) if sim.phase in ["ready","charging"] else sim.spot
 	panel(Rect2(500,18,280,45),Color(.035,.08,.075,.78),Color(.88,.94,.82,.15),20)
-	center("KOLAM NILA  ·  "+spot_title.to_upper(),640,45,15,WHITE,true)
+	center(("KOLAM LELE  ·  " if sim.lele_slot >= 0 else "KOLAM NILA  ·  ")+spot_title.to_upper(),640,45,15,WHITE,true)
 	if sim.phase=="ready":
 		panel(Rect2(800,18,152,45),DARK,Color(.88,.94,.82,.22),13)
 		center("CATATAN",876,44,13,WHITE,true)
@@ -134,24 +134,33 @@ func _draw() -> void:
 		txt("Sentuh air atau geser joystick.",Vector2(34,128),14,MUTED)
 		txt("Tarik ke belakang, ayun, lepas.",Vector2(34,150),14,MUTED)
 		txt("Spot: kiri teduh · dekat tepi",Vector2(34,177),13,GOLD)
-		panel(Rect2(980,130,280,71),DARK,Color(.88,.94,.82,.16),12)
-		if game.has_method("tutorial_cast_title"):
-			txt(game.tutorial_cast_title(),Vector2(994,152),11,GOLD,true)
-			var words: PackedStringArray = game.tutorial_cast_message().split(" ")
-			var row := ""
-			var yy := 174
-			for word in words:
-				var candidate := row + (" " if not row.is_empty() else "") + word
-				if REG.get_string_size(candidate,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x > 252 and not row.is_empty():
-					txt(row,Vector2(994,yy),12,WHITE)
-					yy += 15
-					row = word
-				else:
-					row = candidate
-			txt(row,Vector2(994,yy),12,WHITE)
-		else:
-			txt("LATIHAN PILIHAN",Vector2(994,152),11,MUTED,true)
-			txt(sim.goal_label(),Vector2(994,177),13,WHITE,true)
+		if sim.lele_slot < 0 or sim.phase != "ready":
+			panel(Rect2(980,130,280,71),DARK,Color(.88,.94,.82,.16),12)
+			if game.has_method("tutorial_cast_title"):
+				txt(game.tutorial_cast_title(),Vector2(994,152),11,GOLD,true)
+				var words: PackedStringArray = game.tutorial_cast_message().split(" ")
+				var row := ""
+				var yy := 174
+				for word in words:
+					var candidate := row + (" " if not row.is_empty() else "") + word
+					if REG.get_string_size(candidate,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x > 252 and not row.is_empty():
+						txt(row,Vector2(994,yy),12,WHITE)
+						yy += 15
+						row = word
+					else:
+						row = candidate
+				txt(row,Vector2(994,yy),12,WHITE)
+			else:
+				txt("LATIHAN PILIHAN",Vector2(994,152),11,MUTED,true)
+				txt(sim.goal_label(),Vector2(994,177),13,WHITE,true)
+	if sim.lele_slot >= 0 and sim.phase=="ready":
+		panel(Rect2(980,130,280,71),DARK,Color(.88,.94,.82,.22),12)
+		panel(Rect2(986,138,48,55),Color(.12,.24,.19),Color(.88,.94,.82,.22),9)
+		panel(Rect2(1206,138,48,55),Color(.12,.24,.19),Color(.88,.94,.82,.22),9)
+		center("−",1010,172,22,WHITE,true)
+		center("+",1230,172,22,WHITE,true)
+		center("STOPPER",1120,153,11,GOLD,true)
+		center("%.2f m" % sim.lele_rig_length,1120,176,20,WHITE,true)
 	if game.help and game.has_method("tutorial_cast_title") and sim.phase in ["settle","wait"]:
 		panel(Rect2(980,76,280,78),DARK,Color(.88,.94,.82,.16),12)
 		txt(game.tutorial_cast_title(),Vector2(994,99),11,GOLD,true)
@@ -220,6 +229,11 @@ func _draw() -> void:
 			main="Umpan sedang dibawa" if game.help else "Amati kambangan"
 			detail="Sentak sekarang" if game.help else ""
 			main_color=GOLD if game.help else WHITE
+			if sim.lele_slot >= 0 and not sim.can_strike():
+				main="Amati kambangan"
+				detail="Tunggu tarikan yang jelas" if game.help else ""
+				main_color=WHITE
+				action_color=MUTED
 		"fight":
 			action_name="SEROK" if sim.ready_to_net() else "REEL"
 			main=sim.load_hint()

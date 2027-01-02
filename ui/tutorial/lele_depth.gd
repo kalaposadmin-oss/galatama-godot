@@ -8,7 +8,7 @@ const LELE_TOPICS := [
 	["Kenali ikan", "Lele punya sungut untuk mencari makanan. Umpan yang terlalu jauh dari dasar bisa kurang menarik. Kita ukur dulu, bukan asal lempar."],
 	["Rangkaian pancing", "Stopper menentukan jarak kambangan ke kail. Geser stopper menjauh dari kail untuk memperpanjang setelan. Pemberat ukur dipasang sementara di kail."],
 	["Baca kambangan", "Dengan pemberat ukur yang cukup berat, kambangan tenggelam jika setelan pendek. Jika terlalu panjang, kambangan rebah atau senar kendur. Cari posisi tegak."],
-	["Coba ukur sendiri", "Geser stopper atau tekan +/−, lalu tekan UKUR. Amati hasilnya. Sesuaikan sampai kambangan tegak. Coba tiga titik kolam."]
+	["Coba ukur sendiri", "Geser stopper atau tekan +/−. Amati perubahan senar, lalu tekan UKUR untuk memastikan. Cari kambangan tegak di tiga titik kolam."]
 ]
 const CHART := Rect2(526,101,722,497)
 const TRACK := Rect2(585,623,464,44)
@@ -24,6 +24,8 @@ var touch_index := -1
 var mouse_dragging := false
 var demo_case := 0
 var demo_time := 0.0
+const PROBE_DURATION := .72
+var probe_progress := 1.0
 
 func select_stage(index: int) -> void:
 	index = clampi(index,0,LELE_TOPICS.size()-1)
@@ -68,22 +70,27 @@ func _process(dt: float) -> void:
 			demo_time = 0.0
 			demo_case = (demo_case+1)%3
 		queue_redraw()
+	elif stage == 4 and probe_progress < 1.0:
+		probe_progress = minf(1.0,probe_progress+dt/PROBE_DURATION)
+		queue_redraw()
 
 func adjust(value: float) -> void:
 	rig_length = clampf(snappedf(value,.01),.5,2.5)
 	measured = false
+	probe_progress = 1.0
 	queue_redraw()
 
 func probe() -> void:
 	if stage != 4: return
 	measured = true
+	probe_progress = 0.0
 	queue_redraw()
 
 func result_state() -> String:
 	return Depth.plumb_state(Depth.depth_at(targets[target_index]),rig_length)
 
 func can_advance() -> bool:
-	return stage != 4 or (measured and result_state()=="upright")
+	return stage != 4 or (measured and probe_progress >= 1.0 and result_state()=="upright")
 
 func advance() -> void:
 	if navigating: return
@@ -110,7 +117,9 @@ func _draw() -> void:
 	wrapped(LELE_TOPICS[stage][1],Vector2(32,327),440,22)
 	if stage==4:
 		var hint := "Target: ukur titik %d dari %d." % [target_index+1,targets.size()]
-		if measured:
+		if measured and probe_progress < 1.0:
+			hint = "Pemberat turun menuju dasar..."
+		elif measured:
 			match result_state():
 				"submerged": hint = "Tenggelam. Panjangkan setelan."
 				"slack": hint = "Senar kendur. Pendekkan setelan."
@@ -176,8 +185,8 @@ func draw_depth() -> void:
 		return
 	var depth := Depth.depth_at(targets[target_index])
 	label("Titik %d/3   ·   Setelan %.2f m" % [target_index+1,rig_length],Vector2(water.position.x,CHART.position.y+44),21,WHITE,true)
-	draw_rig(water.get_center().x,surface,bottom,depth,rig_length,result_state() if measured else "preview",true)
-	label("Pemberat ukur",Vector2(water.get_center().x+38,(bottom-14) if measured else minf(bottom-14,surface+rig_length*(bottom-surface)/depth-14)),15,WHITE)
+	draw_rig(water.get_center().x,surface,bottom,depth,rig_length,result_state(),true,probe_progress)
+	label("Pemberat ukur",Vector2(water.get_center().x+38,lerpf(surface,bottom-14,smoothstep(0.0,1.0,probe_progress))),15,WHITE)
 	label("Geser stopper",Vector2(TRACK.position.x,TRACK.position.y-12),15,GOLD,true)
 	draw_line(Vector2(TRACK.position.x,TRACK.get_center().y),Vector2(TRACK.end.x,TRACK.get_center().y),Color("#4d695b"),8,true)
 	var knob := Vector2(TRACK.position.x+TRACK.size.x*(rig_length-.5)/2.,TRACK.get_center().y)
@@ -187,24 +196,38 @@ func draw_depth() -> void:
 	button(PLUS,"+")
 	button(PROBE,"UKUR",true)
 
-func draw_rig(x: float, surface: float, bottom: float, depth: float, length: float, state: String, emphasis: bool) -> void:
+# Illustrate extra leader length as a rounded bow,
+# not pushed through the pond floor. Animation changes pose, not depth rules.
+func rig_pose(x: float, surface: float, bottom: float, depth: float, length: float, progress: float = 1.0) -> Dictionary:
 	var meters := (bottom-surface)/depth
-	var float_y := surface
-	var weight_y := bottom-6.0
-	if state=="submerged": float_y += maxf(0,depth-length)*meters
-	elif state=="preview": weight_y = minf(bottom-6,surface+length*meters-6)
+	var t := smoothstep(0.0,1.0,progress)
+	var slack := maxf(0.0,length-depth)
+	var float_y := surface + maxf(0.0,depth-length)*meters*t
+	var weight_y := lerpf(surface+12,bottom-6.0,t)
 	var p := Vector2(x,float_y)
 	var w := Vector2(x,weight_y)
+	var angle := smoothstep(.03,.65,slack)*PI*.48*t
+	var axis := Vector2(sin(angle),-cos(angle))
+	var bow := Depth.curve_bow(p.distance_to(w),slack*meters)*t
+	var points := PackedVector2Array()
+	for i in range(25):
+		var u := float(i)/24.0
+		var q := p.lerp(w,u)
+		q.x += sin(PI*u)*bow
+		q.y = minf(q.y,bottom-6.0)
+		points.append(q)
+	return {"points":points,"float":p,"weight":w,"axis":axis,"slack":slack,"angle":angle}
+
+func draw_rig(x: float, surface: float, bottom: float, depth: float, length: float, _state: String, emphasis: bool, progress: float=1.0) -> void:
+	var pose := rig_pose(x,surface,bottom,depth,length,progress)
+	var p: Vector2 = pose.float
+	var w: Vector2 = pose.weight
+	var axis: Vector2 = pose.axis
 	var tint := WHITE if emphasis else MUTED
-	if state=="slack":
-		draw_polyline(PackedVector2Array([p,p+Vector2(26,44),w+Vector2(18,-24),w]),tint,2,true)
-		draw_line(p-Vector2(17,0),p+Vector2(17,0),GOLD,7,true)
-		draw_line(p-Vector2(17,0),p-Vector2(7,0),Color("#e76846"),7,true)
-	else:
-		draw_line(p,w,tint,2,true)
-		draw_line(p-Vector2(0,23),p+Vector2(0,17),Color("#ece0a3"),8,true)
-		draw_line(p-Vector2(0,23),p-Vector2(0,7),Color("#e76846"),7,true)
-		draw_circle(p-Vector2(0,28),4,GOLD,true)
+	draw_polyline(pose.points,tint,2,true)
+	draw_line(p-axis*17,p+axis*23,Color("#ece0a3"),8,true)
+	draw_line(p+axis*7,p+axis*23,Color("#e76846"),7,true)
+	draw_circle(p+axis*28,4,GOLD,true)
 	draw_circle(w-Vector2(0,10),7,Color("#acb4aa"),true)
 	draw_arc(w,5,0,PI*1.5,16,tint,2,true)
 

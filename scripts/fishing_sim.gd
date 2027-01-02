@@ -106,6 +106,38 @@ func configure_lele(slot: int, rig_length: float) -> void:
 	lele_slot = clampi(slot, 0, LeleBehavior.PROFILES.size()-1)
 	lele_rig_length = clampf(rig_length, .5, 2.5)
 
+# Slack is excess leader below the float, not a fictitious increase in pond depth.
+func lele_slack() -> float:
+	if lele_slot < 0: return 0.0
+	return maxf(0.0, lele_rig_length - lele_bottom)
+
+func lele_take_speed() -> float:
+	return clampf(.85 * fish_power, .55, 1.25)
+
+func lele_bite_delay() -> float:
+	return 0.0 if lele_slack() <= PondDepth.PLUMB_TOLERANCE else lele_slack() / lele_take_speed()
+
+func lele_remaining_slack() -> float:
+	if lele_slot < 0: return 0.0
+	if phase == "bite":
+		return maxf(0.0, lele_slack() - elapsed * lele_take_speed())
+	if phase in ["settle","wait","approach","taste"]:
+		return lele_slack()
+	return 0.0
+
+func lele_leader_bow() -> float:
+	return PondDepth.curve_bow(bob.distance_to(hook),lele_remaining_slack())
+
+func lele_signal() -> float:
+	if lele_slot < 0 or lele_slack() <= PondDepth.PLUMB_TOLERANCE: return 1.0
+	if phase == "bite":
+		return smoothstep(0.0,.15,maxf(0.0,elapsed-lele_bite_delay()))
+	return exp(-lele_slack()*4.0)
+
+func change_lele_depth(amount: float) -> void:
+	if lele_slot >= 0 and phase == "ready":
+		lele_rig_length = clampf(snappedf(lele_rig_length + amount,.01),.5,2.5)
+
 func fight_floor() -> float:
 	return -PondDepth.depth_at(Vector2(fish.x, -fish.z)) + .10 if lele_slot >= 0 else -1.7
 
@@ -309,12 +341,15 @@ func cast(strength: float) -> void:
 	set_phase("casting")
 
 func can_strike() -> bool:
-	return phase == "bite" and elapsed <= bite_time
+	return phase == "bite" and elapsed <= bite_time and (lele_slot < 0 or lele_signal() >= .30)
 
 func strike() -> void:
 	if can_strike():
 		# Cue and acceptance share the exact same state. No hidden startup delay.
 		hook_quality = lerpf(.98,.48,smoothstep(.35,.98,elapsed / maxf(bite_time,.1)))
+		if lele_slot >= 0:
+			# Delay consumes the original mouth-hold window; do not restart its timer.
+			hook_quality *= lerpf(.78,1.0,lele_signal())
 		fish = hook
 		fish_velocity = Vector3(.65*bite_side,-.12,-.5)
 		fish_heading = fish_velocity.normalized()
@@ -344,6 +379,8 @@ func strike() -> void:
 			if not pattern_opening.is_empty() and profile.moves.has(pattern_opening):
 				opening = pattern_opening
 		begin_move(opening)
+	elif phase == "bite" and lele_slot >= 0 and elapsed <= bite_time:
+		fail("Sentakan terserap senar kendur.","Pendekkan setelan stopper atau tunggu senar menegang.")
 	elif phase in ["wait","taste","approach","settle"]:
 		fail("Terlalu awal. Ikan belum membawa umpan.","Bedakan sentakan pendek dan tarikan menetap.")
 
@@ -481,20 +518,27 @@ func update_bite(dt: float) -> void:
 		pull_dir = Vector3(bite_side,0,-.25).normalized()
 	if not challenge_pattern.is_empty():
 		pull_dir = Vector3(bite_side*float(challenge_pattern.get("side_pull",.46)),0,-.63).normalized()
-	bite_target = bite_origin + pull_dir * (0.09 + speed*minf(elapsed,2.2))
+	var signal_strength := lele_signal() if lele_slot >= 0 else 1.0
+	var visible_age := maxf(0.0,elapsed-lele_bite_delay()) if lele_slot >= 0 else elapsed
+	bite_target = bite_origin + pull_dir * ((0.09 + speed*minf(visible_age,2.2))*signal_strength)
 	var lift := 0.0
 	if not challenge_pattern.is_empty():
 		var lift_time := float(challenge_pattern.get("bite_lift_time",0.0))
 		if lift_time > 0.0:
 			lift = float(challenge_pattern.get("bite_lift",0.0)) * (1.0-smoothstep(0.0,lift_time,elapsed))
-	bob = Vector3(bite_target.x,water_y(bite_target)-down*force+lift,bite_target.z)
+	bob = Vector3(bite_target.x,water_y(bite_target)-down*force*signal_strength+lift,bite_target.z)
 	hook = bait_hook_at(bob)+pull_dir*.08
-	float_tilt = Vector2(-pull_dir.z*.24*force,-pull_dir.x*.64*force)
-	tension = lerpf(tension,.75 + force*1.75,minf(dt*18,1.0))
+	if lele_slot >= 0:
+		hook += pull_dir*minf(lele_slack(), elapsed*lele_take_speed())
+	float_tilt = Vector2(-pull_dir.z*.24*force,-pull_dir.x*.64*force)*signal_strength
+	tension = lerpf(tension,(.75 + force*1.75)*signal_strength,minf(dt*18,1.0))
 	move_fish(hook,.9,dt)
 	line_length = rod_tip.distance_to(bob)+bob.distance_to(hook)+.06
 	if elapsed > bite_time:
-		fail("Ikan melepas umpan. Sentakan terlambat.","Sentak ketika tarikan kambangan mulai bertahan.")
+		if lele_slot >= 0 and lele_slack() > .10 and lele_bite_delay() > bite_time*.45:
+			fail("Ikan melepas umpan sebelum tanda jelas.","Senar terlalu kendur. Pendekkan setelan stopper.")
+		else:
+			fail("Ikan melepas umpan. Sentakan terlambat.","Sentak ketika tarikan kambangan mulai bertahan.")
 
 func update_wait(dt: float) -> void:
 	water_drift += current * dt
@@ -526,6 +570,11 @@ func update_wait(dt: float) -> void:
 			else:
 				drift.x += bite_side*nip*float(challenge_pattern.get("slide",.045))
 				lift += nip*float(challenge_pattern.get("lift",0.0))
+		if lele_slot >= 0:
+			var transmission := lele_signal()
+			dip *= transmission
+			lift *= transmission
+			drift = water_drift + (drift-water_drift)*transmission
 		tension=lerpf(tension,dip*13,minf(dt*21,1.0))
 		move_fish(hook+Vector3(.05,-.02,-.04),.30,dt)
 		if elapsed>=taste_time:

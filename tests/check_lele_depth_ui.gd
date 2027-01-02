@@ -66,14 +66,43 @@ func run() -> void:
 		ui.adjust(Depth.depth_at(ui.targets[0]))
 		check(not ui.can_advance(),"Changing stopper requires new measurement")
 		tap(ui,ui.PROBE.get_center())
+		check(not ui.can_advance(),"Cannot advance during measurement")
+		ui._process(ui.PROBE_DURATION+.01)
 		check(ui.can_advance(),"Correct depth accepted")
+	var exact: Dictionary = ui.rig_pose(0,0,200,1.4,1.4)
+	var deep: Dictionary = ui.rig_pose(0,0,200,1.4,2.13)
+	var shallow: Dictionary = ui.rig_pose(0,0,200,1.4,.8)
+	check(deep.angle > exact.angle and deep.points[12].x > exact.points[12].x+20,"Overdepth visibly curves and tilts")
+	check(deep.weight == exact.weight and shallow.weight == exact.weight,"Plummet remains on bottom")
+	check(shallow.float.y > exact.float.y,"Short rig submerges float")
+	for point in deep.points:
+		check(point.y <= deep.weight.y,"Curve never penetrates floor")
 	# Verify the three real points, not only repeated first-point tests.
 	for i in range(3):
 		check(ui.target_index==i,"Expected measurement point")
 		ui.adjust(Depth.depth_at(ui.targets[i]))
 		ui.probe()
+		ui._process(ui.PROBE_DURATION+.01)
 		check(ui.can_advance(),"Point %d measured" % i)
 		if i<2: ui.advance()
 	check(ui.stage==4 and not ui.navigating,"Final point waits for player confirmation")
+	var selected_length: float = ui.rig_length
+	ui.advance()
+	await scene_changed
+	var practice = current_scene
+	check(practice.name=="LelePractice" and practice.sim.lele_slot>=0,"Actual Lele gameplay opens")
+	check(is_equal_approx(practice.sim.lele_rig_length,selected_length),"Final measured stopper carried into practice")
+	practice.set_physics_process(false)
+	practice.set_process(false)
+	var viewport_size := root.get_visible_rect().size
+	var plus := InputEventScreenTouch.new()
+	plus.pressed=true
+	plus.position=Vector2(1230,165)*viewport_size/Vector2(1280,720)
+	practice._input(plus)
+	check(absf(practice.sim.lele_rig_length-selected_length-.1)<.011,"Touchscreen stopper control adjusts before cast")
+	practice.sim.cast(practice.sim.ideal_power())
+	var before: float = practice.sim.lele_rig_length
+	practice._input(plus)
+	check(is_equal_approx(practice.sim.lele_rig_length,before),"Touch stopper cannot alter cast in progress")
 	print("Lele depth UI: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)

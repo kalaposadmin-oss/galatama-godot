@@ -69,10 +69,10 @@ func _physics_process(dt: float) -> void:
 func update_coach() -> void:
 	var hint := ""
 	match sim.phase:
-		"ready": hint = "Lempar umpan. Stopper %.2f m." % sim.lele_rig_length
+		"ready": hint = "Atur stopper sesuai titik jatuh, lalu lempar."
 		"wait", "settle", "approach": hint = "Tunggu Lele menemukan umpan."
 		"taste": hint = "Amati kambangan. Jangan buru-buru sentak."
-		"bite": hint = "Tarikan mantap! Sentak."
+		"bite": hint = "Tarikan mantap! Sentak." if sim.can_strike() else "Amati kambangan, tunggu tarikan jelas."
 		"fight": hint = "Jaga tegangan. Lepas reel saat drag bekerja."
 		"landing": hint = "Bagus, angkat dengan serok."
 		"result": hint = "Latihan berhasil." if sim.result_ok else "Coba lagi. " + sim.result_tip

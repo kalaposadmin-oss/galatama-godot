@@ -59,6 +59,7 @@ var sound_tick := 0.0
 var touch_reel := 0.0
 var keyboard_charge := false
 var reel_angle := 0.0
+var previous_lele_signal := false
 var last_phase := ""
 var t := 0.0
 
@@ -436,7 +437,18 @@ func update_visuals(dt: float) -> void:
 		slack+=.08+.18*sim.power*exp(-sim.elapsed*1.8)
 	var air_points:=line_curve(b,sim.bob,slack,14 if mobile_web else 26)
 	curve_mesh(line.mesh as ArrayMesh,air_points,0.0024,0.0027,4)
-	curve_mesh(leader.mesh as ArrayMesh,line_curve(sim.bob,sim.hook,slack*0.32,6 if mobile_web else 10,true),0.0018,0.0018,4)
+	var leader_points := line_curve(sim.bob,sim.hook,slack*0.32,6 if mobile_web else 10,true)
+	if sim.lele_slot >= 0 and sim.phase in ["settle","wait","approach","taste","bite"]:
+		leader_points.clear()
+		var count := 12 if mobile_web else 18
+		var bow := sim.lele_leader_bow()
+		for i in range(count+1):
+			var u := float(i)/count
+			var point := sim.bob.lerp(sim.hook,u)
+			point.x += sin(PI*u)*bow
+			point.y = maxf(point.y,-sim.lele_bottom)
+			leader_points.append(point)
+	curve_mesh(leader.mesh as ArrayMesh,leader_points,0.0018,0.0018,4)
 	fish_obj.visible=sim.fish_visible
 	if sim.fish_visible:
 		fish_obj.set_species("Lele" if sim.lele_slot >= 0 else "Nila")
@@ -494,7 +506,10 @@ func update_visuals(dt: float) -> void:
 	pond_mat.set_shader_parameter("splash_center",sim.impact_pos)
 	pond_mat.set_shader_parameter("splash_age",maxf(0.0,sim.clock-sim.impact_time))
 	pond_mat.set_shader_parameter("float_center",sim.bob)
-	pond_mat.set_shader_parameter("float_ripple",0.95 if sim.phase=="bite" else (0.72 if sim.phase in ["taste","fight"] else 0.14))
+	var ripple_strength := 0.95 if sim.phase=="bite" else (0.72 if sim.phase in ["taste","fight"] else 0.14)
+	if sim.lele_slot >= 0 and sim.phase in ["taste","bite"]:
+		ripple_strength = lerpf(.14,ripple_strength,sim.lele_signal())
+	pond_mat.set_shader_parameter("float_ripple",ripple_strength)
 	pond_mat.set_shader_parameter("t_sim",sim.clock)
 	pond_mat.set_shader_parameter("fish_center",sim.fish)
 	pond_mat.set_shader_parameter("wake_dir",Vector2(sim.fish_heading.x,sim.fish_heading.z))
@@ -555,13 +570,14 @@ func _physics_process(dt: float) -> void:
 			var nibble_time: float = sim.taste_centers[i]
 			if i > last_taste_pulse and sim.elapsed >= nibble_time and sim.elapsed-dt < nibble_time:
 				last_taste_pulse = i
-				trigger_haptic("nibble")
+				if sim.lele_slot < 0 or sim.lele_signal() >= .35:
+					trigger_haptic("nibble")
 				break
 	if sim.phase!=last_phase:
 		print("GALATAMA: ",sim.phase)
 		if sim.phase == "taste":
 			last_taste_pulse = -1
-		elif sim.phase == "bite":
+		elif sim.phase == "bite" and sim.lele_slot < 0:
 			trigger_haptic("bite")
 		if sim.phase in ["landing","result"]:
 			clear_input()
@@ -570,6 +586,11 @@ func _physics_process(dt: float) -> void:
 		elif sim.phase=="fight":
 			play_fx(strike_sound)
 		last_phase=sim.phase
+	if sim.lele_slot >= 0:
+		var signal_ready := sim.can_strike()
+		if signal_ready and not previous_lele_signal:
+			trigger_haptic("bite")
+		previous_lele_signal = signal_ready
 
 func _process(dt: float) -> void:
 	if warmup_active or paused or book_open:
@@ -665,6 +686,11 @@ func pointer_down(id: int,p: Vector2) -> void:
 			sim.change_drag(-1)
 		elif ui.x>1212:
 			sim.change_drag(1)
+		return
+	if sim.lele_slot >= 0 and sim.phase=="ready" and Rect2(980,130,280,71).has_point(ui):
+		if ui.x<1038: sim.change_lele_depth(-.10)
+		elif ui.x>1202: sim.change_lele_depth(.10)
+		hud.queue_redraw()
 		return
 	if n.x<0.18 and n.y>0.68:
 		if has_mode("stick"):
@@ -791,6 +817,9 @@ func _input(event: InputEvent) -> void:
 				if keyboard_charge:
 					keyboard_charge=false
 					sim.cast(maxf(0.18,sim.power))
+		if event.pressed and sim.lele_slot >= 0:
+			if event.keycode==KEY_BRACKETLEFT: sim.change_lele_depth(-.10)
+			elif event.keycode==KEY_BRACKETRIGHT: sim.change_lele_depth(.10)
 		if event.keycode==KEY_E and event.pressed:
 			sim.net()
 		if event.keycode==KEY_R and event.pressed:
