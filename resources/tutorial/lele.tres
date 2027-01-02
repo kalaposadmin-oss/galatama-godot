@@ -11,3 +11,4 @@ description = "Atur stopper dan umpan dekat dasar. Kenali tanda makan dan tarika
 art_path = "res://assets/lele.webp"
 prerequisite = "nila"
 mission_sequence = "depth,float,strike,fight,landing"
+challenge_target = 5
