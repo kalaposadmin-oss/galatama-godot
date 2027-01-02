@@ -1,0 +1,76 @@
+"""Build an isolated school review with a matching trusted Godot 4.8 Web runtime.
+No deployment and no changes to the source project. Browser-local userfs stays enabled.
+"""
+import argparse
+import gzip
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def build(dest: Path, runtime: Path):
+    version = subprocess.check_output(['godot', '--version'], text=True).strip()
+    original = json.loads((runtime / 'build-manifest.json').read_text())
+    if not version.startswith('4.8.') or original['godot'] != version:
+        raise RuntimeError('Godot runtime version mismatch')
+    dest.mkdir(parents=True, exist_ok=True)
+    if any(dest.iterdir()):
+        raise RuntimeError('Output must be empty')
+    sources = ['project.godot', 'export_presets.cfg', 'scenes/main_menu.tscn', 'scenes/training.tscn']
+    sources += ['scripts/' + n + '.gd' for n in ('main_menu', 'main_menu_hud', 'training', 'fishing_sim', 'fish_profiles', 'fish_model', 'fishing_hud')]
+    sources += [str(p.relative_to(ROOT)) for folder in ('resources/tutorial', 'systems/tutorial', 'scenes/tutorial', 'ui/tutorial') for p in (ROOT / folder).rglob('*') if p.is_file()]
+    sources += ['shaders/' + n + '.gdshader' for n in ('bank', 'pond', 'fish')]
+    sources += ['assets/' + n + suffix for n in ('shore.png', 'nila.png', 'lele.webp', 'bawal.webp', 'Inter-Regular.ttf', 'Inter-Bold.ttf', 'Montserrat-BoldItalic.ttf') for suffix in ('', '.import')]
+    sources += ['assets/INTER_OFL.txt', 'assets/MONTSERRAT_OFL.txt']
+    with tempfile.TemporaryDirectory(prefix='galatama-school-') as tmp:
+        project = Path(tmp)
+        for rel in sources:
+            (project / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / rel, project / rel)
+        preset = project / 'export_presets.cfg'
+        cfg = preset.read_text().replace('progressive_web_app/enabled=true', 'progressive_web_app/enabled=false').replace('include_filter=""', 'include_filter="assets/*OFL.txt"')
+        preset.write_text(cfg)
+        for asset, limit in (('shore.png',1536),('nila.png',1280),('lele.webp',1280),('bawal.webp',1280)):
+            imp = project / 'assets' / (asset+'.import')
+            imp.write_text(re.sub(r'process/size_limit=\d+', f'process/size_limit={limit}', imp.read_text()))
+        for cmd in (['--editor','--import','--quit'], ['--export-pack','Web',str(dest/'index.pck')]):
+            r = subprocess.run(['godot','--headless','--path',str(project),*cmd], text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180)
+            print(r.stdout)
+            if r.returncode or re.search(r'SCRIPT ERROR|Parse Error|^ERROR:',r.stdout,re.M):
+                raise RuntimeError('Godot build failed')
+    for name in ('index.js','index.wasm.bin','index.audio.position.worklet.js','index.audio.worklet.js','index.icon.png','index.apple-touch-icon.png','index.png'):
+        if (runtime/name).stat().st_size != original['files'][name]:
+            raise RuntimeError('Runtime file mismatch: '+name)
+        shutil.copyfile(runtime/name,dest/name)
+    html = (runtime/'index.html').read_text()
+    raw = gzip.decompress((dest/'index.wasm.bin').read_bytes())
+    if not raw.startswith(b'\0asm') or f'"index.wasm":{len(raw)}' not in html or 'GODOT_THREADS_ENABLED = false' not in html:
+        raise RuntimeError('Unexpected runtime')
+    # Preserve the gallery's bounded loader but enable persistent browser user data.
+    html = html.replace('Galeri Ikan','Sekolah Memancing').replace('Galeri belum siap','Sekolah belum siap')
+    html = re.sub(r'"index.pck":\d+', f'"index.pck":{(dest/"index.pck").stat().st_size}', html)
+    html = re.sub(r'GODOT_CONFIG\.persistentPaths\s*=\s*\[\];','',html)
+    if 'galleryLoadingDeadline]).then' not in html: raise RuntimeError('Missing bounded loader')
+    (dest/'index.html').write_text(html)
+    # Keep notices accessible even on static hosts.
+    for name in ('INTER_OFL.txt','MONTSERRAT_OFL.txt'):
+        shutil.copyfile(ROOT/'assets'/name,dest/name)
+    pack=(dest/'index.pck').read_bytes()
+    if not pack.startswith(b'GDPC') or not all(s in pack for s in (b'school_menu',b'nila_practice',b'fishing_sim')) or b'arena_showcase' in pack:
+        raise RuntimeError('Unexpected PCK contents')
+    files={p.name:p.stat().st_size for p in dest.iterdir()}
+    (dest/'build-manifest.json').write_text(json.dumps({'godot':version,'files':files,'source_allowlist':sources},indent=2))
+    print(files)
+
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output',type=Path)
+    parser.add_argument('--gallery-runtime',type=Path,required=True)
+    args=parser.parse_args()
+    build(args.output.resolve(),args.gallery_runtime.resolve())

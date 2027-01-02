@@ -13,6 +13,9 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.start_requested.connect(_start_training)
+	# Isolated legacy showcase packs omit the school scene by design.
+	hud.school_available = ResourceLoader.exists("res://scenes/tutorial/school_menu.tscn")
+	hud.school_requested.connect(_open_school)
 
 func _process(delta: float) -> void:
 	elapsed += delta
@@ -22,6 +25,9 @@ func _process(delta: float) -> void:
 
 func _start_training() -> void:
 	get_tree().change_scene_to_file("res://scenes/training.tscn")
+
+func _open_school() -> void:
+	get_tree().change_scene_to_file("res://scenes/tutorial/school_menu.tscn")
 
 func make_material(color: Color, metallic: float = 0.0, roughness: float = 0.8) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()

@@ -1,5 +1,7 @@
 # GALATAMA — Spesifikasi Tutorial Bertingkat
 
+> Update Batch 01–02: menu sekolah, penyimpanan progres, katalog kurikulum dan latihan dasar Nila sudah tersedia. Misi berpemandu, tantangan akhir, evaluasi dan tutorial Lele/Bawal masih rencana. Lihat [status implementasi aktual](TUTORIAL_FOUNDATION_BATCH_01_02.md).
+
 **Versi dokumen:** 1.0  
 **Status:** Rancangan disetujui untuk pengembangan; belum diimplementasikan  
 **Tanggal:** 1 Januari 2027  

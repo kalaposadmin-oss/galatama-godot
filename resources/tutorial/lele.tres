@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/tutorial/tutorial_lesson.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "lele"
+title = "Lele"
+subtitle = "Teknik kedalaman"
+description = "Atur stopper dan umpan dekat dasar. Kenali tanda makan dan tarikan lele."
+art_path = "res://assets/lele.webp"
+prerequisite = "nila"
+missions = PackedStringArray("depth", "float", "strike", "fight", "landing")

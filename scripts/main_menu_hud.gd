@@ -1,6 +1,7 @@
 extends Control
 
 signal start_requested
+signal school_requested
 
 const REGULAR = preload("res://assets/Inter-Regular.ttf")
 const BOLD = preload("res://assets/Inter-Bold.ttf")
@@ -12,6 +13,9 @@ const DARK := Color(0.018, 0.045, 0.037, 0.90)
 const START_RECT := Rect2(58, 411, 392, 68)
 const GUIDE_RECT := Rect2(58, 493, 392, 56)
 
+const SCHOOL_RECT := Rect2(58, 563, 392, 54)
+
+var school_available := false
 var guide_open := false
 
 func _ready() -> void:
@@ -58,6 +62,10 @@ func _draw() -> void:
 	draw_center("MULAI LATIHAN", START_RECT.position.x + START_RECT.size.x * 0.5, 454, 19, Color(0.08, 0.12, 0.085), true)
 	draw_panel(GUIDE_RECT, Color(0.11, 0.17, 0.14, 0.86), Color(0.85, 0.92, 0.82, 0.25), 13)
 	draw_center("CARA BERMAIN", GUIDE_RECT.position.x + GUIDE_RECT.size.x * 0.5, 529, 16, WHITE, true)
+
+	if school_available:
+		draw_panel(SCHOOL_RECT, Color(0.11, 0.17, 0.14, 0.86), GOLD, 13)
+		draw_center("SEKOLAH MEMANCING", SCHOOL_RECT.get_center().x, 596, 16, GOLD, true)
 
 	draw_text("DEMO INTERNAL  ·  v0.0.13", Vector2(60, 639), 12, Color(0.76, 0.84, 0.76), true)
 	draw_text("Mode latihan  ·  kontrol sentuh dan mouse", Vector2(60, 665), 12, MUTED)
@@ -108,6 +116,9 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if START_RECT.has_point(ui):
 		start_requested.emit()
+		accept_event()
+	elif school_available and SCHOOL_RECT.has_point(ui):
+		school_requested.emit()
 		accept_event()
 	elif GUIDE_RECT.has_point(ui):
 		guide_open = true

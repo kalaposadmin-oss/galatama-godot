@@ -1,0 +1,47 @@
+name: Tutorial and gameplay checks
+on:
+  push:
+    branches: [codex/architecture-refactor]
+  pull_request:
+    paths:
+      - 'systems/**'
+      - 'resources/**'
+      - 'ui/**'
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'assets/**'
+      - 'shaders/**'
+      - 'project.godot'
+      - '.github/workflows/tutorial-checks.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip' -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          ln -s "$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+      - name: Import and run regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_check() {
+            local log
+            log=$(mktemp)
+            godot --headless --path . "$@" 2>&1 | tee "$log"
+            if grep -Eq 'SCRIPT ERROR|Parse Error|^ERROR:' "$log"; then return 1; fi
+          }
+          run_check --editor --import --quit
+          for script in tests/check_*.gd; do
+            export XDG_DATA_HOME=$(mktemp -d)
+            run_check --script "$script"
+          done

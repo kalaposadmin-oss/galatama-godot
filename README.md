@@ -143,3 +143,7 @@ Cast follow-through, line sway, camera response and float settling scale with ca
 - Scene terpisah: `res://scenes/assets/galatama_neighbors.tscn`; kamera/alat pemain seperti demo awal, tanpa tangan atau badan.
 - 30 lapak fisik, bot karakter ACC di lapak 07 dan 09, pemain di 08. Bot hanya visual independen; belum ada lomba/29 bot.
 - Dokumentasi, batas, test dan Web export: [docs/NEIGHBOR_ARENA_PREVIEW.md](docs/NEIGHBOR_ARENA_PREVIEW.md).
+
+## Sekolah Memancing — Batch 01–02
+
+Menu utama sekarang menyediakan Sekolah Memancing (Nila, Lele, Bawal). Nila membuka latihan dasar yang sama dengan demo asli dan menyimpan jumlah tangkapan latihan di profil lokal `user://tutorial_progress.json`. Lele dan Bawal belum dapat dimainkan; prasyarat serta API penyelesaian misi sudah disiapkan. Latihan dasar tidak menyelesaikan tutorial lengkap. Nilai rendah tidak menjadi gerbang progres. Lihat [dokumentasi implementasi dan hasil uji](docs/TUTORIAL_FOUNDATION_BATCH_01_02.md). Pemandu, demonstrasi dan evaluasi menyusul.

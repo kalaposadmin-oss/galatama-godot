@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/tutorial/tutorial_lesson.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bawal"
+title = "Bawal"
+subtitle = "Pemilihan perlengkapan"
+description = "Rakit set joran, senar, kail dan umpan. Hadapi tarikan kuat."
+art_path = "res://assets/bawal.webp"
+prerequisite = "lele"
+missions = PackedStringArray("equipment", "cast", "float", "strike", "fight", "landing")

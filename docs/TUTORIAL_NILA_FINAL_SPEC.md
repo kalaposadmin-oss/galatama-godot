@@ -1,5 +1,7 @@
 # GALATAMA — Final Specification Tutorial Nila
 
+> Update Batch 01–02: menu sekolah, penyimpanan progres, katalog kurikulum dan latihan dasar Nila sudah tersedia. Misi berpemandu, tantangan akhir, evaluasi dan tutorial Lele/Bawal masih rencana. Lihat [status implementasi aktual](TUTORIAL_FOUNDATION_BATCH_01_02.md).
+
 **Versi:** 1.0  
 **Status:** Spesifikasi desain disetujui; belum diimplementasikan  
 **Engine:** Godot 4.8  
@@ -337,4 +339,4 @@ Tutorial Nila dapat dinyatakan siap setelah:
 - Tes otomatis lulus dan hasil perangkat nyata didokumentasikan.
 - Dokumentasi implementasi mencerminkan kode yang benar-benar dibuat.
 
-**Status akhir dokumen:** spesifikasi desain disetujui; implementasi belum dimulai.
+**Status akhir dokumen:** spesifikasi desain disetujui; fondasi Batch 01–02 tersedia, misi dan tantangan lengkap belum diimplementasikan.
