@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GALATAMA — Rekaman pemancing</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:system-ui,sans-serif;color:#123c32;background:#b9cbc3}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header,footer,nav,header strong,aside{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:8px;padding:clamp(12px,2.5vh,28px) 3vw}
+header{background:#b9cbc3}
+header strong{gap:10px;font-size:clamp(18px,2.1vw,29px);font-weight:900;letter-spacing:.03em;font-style:italic}
+svg{height:1.6em;width:1.6em}
+nav{gap:5px}
+button,a{color:inherit;text-decoration:none;border:0;border-radius:99px;background:transparent;cursor:pointer;font:600 16px system-ui;min-height:42px;padding:10px clamp(10px,1.5vw,28px)}
+button:hover{background:#ffffff4a}
+button[aria-pressed=true],a{color:#ffda82;background:#123c32}
+main{display:grid;place-items:center;overflow:hidden;position:relative;background:linear-gradient(#b9cbc3,#eee9dc)}
+main>*{position:absolute;height:100%;max-width:100%;object-fit:contain}
+video{aspect-ratio:8/5}
+footer{background:#eee9dc}
+aside{gap:12px}
+aside b{display:flex;align-items:center;gap:8px}
+aside b:before{content:"";border-radius:50%;background:#ae5a32;width:9px;height:9px}
+small{font-size:14px;color:#36574d}
+a{display:inline-flex;align-items:center;white-space:nowrap}
+a:hover{background:#24584a}
+@media(max-width:680px){
+ header{flex-direction:column;gap:15px}
+ nav{width:100%;justify-content:center;gap:0}
+ button,a{font-size:14px}
+ aside{display:block}
+ small{font-size:13px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ header,footer{padding:4px 2vw}
+ header{flex-direction:row;gap:4px}
+ header strong{font-size:16px}
+ nav{width:auto}
+ aside{display:flex}
+ button,a{font-size:14px;padding:5px 11px;min-height:37px}
+ small,aside b{font-size:13px}
+}
+</style>
+<header>
+  <strong><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#123c32"/><g transform="rotate(28 22 22)"><path stroke="#fff5d9" stroke-width="2" d="M22 5v33"/><rect x="18" y="12" width="8" height="17" rx="4" fill="#ffcf63"/><path stroke="#123c32" stroke-width="2" d="M18 18h8m-8 4h8"/></g><path d="M7 30q5-3 11 0t10 0t9 0" fill="none" stroke="#fff5d9" stroke-width="2"/></svg> GALATAMA</strong>
+  <nav aria-label="Tampilan model">
+    <button aria-pressed="true">Gerakan</button>
+    <button aria-pressed="false">Wajah</button>
+    <button aria-pressed="false">Reel</button>
+    <button aria-pressed="false">Serok</button>
+  </nav>
+</header>
+<main>
+  <video autoplay muted loop playsinline controls poster="0000.png" src="motion.mp4" aria-label="Siklus lima gerakan pemancing selama 16 detik"></video>
+  <img hidden alt="">
+</main>
+<footer>
+  <aside><b>Rekaman model 3D</b><small id="reason">Godot 4.8 · 16 detik</small></aside>
+  <a href="./">Coba 3D</a>
+</footer>
+<script>
+const film=document.querySelector("video"),still=document.querySelector("img");
+const files=["","face.jpg","reel.jpg","net.jpg"];
+const buttons=[...document.querySelectorAll("button")];
+const reason=document.querySelector("#reason");
+if(location.hash==="#webgl2") reason.textContent="WebGL2 tidak tersedia di browser ini.";
+if(location.hash==="#load") reason.textContent="Mode interaktif belum berhasil dimuat.";
+function select(i){
+  buttons.forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+  film.hidden=i!==0;
+  still.hidden=i===0;
+  if(i===0){film.play().catch(()=>{});return}
+  film.pause();
+  still.src=files[i];
+  still.alt=buttons[i].textContent+" pemancing GALATAMA";
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i));
+film.onerror=()=>{reason.textContent="Pemutar video tidak tersedia. Pilih tampilan detail."; select(1)};
+</script>
+</html>

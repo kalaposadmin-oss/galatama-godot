@@ -1,0 +1,157 @@
+extends SceneTree
+## Offline-only proof for machines without WebGL2. Run from outside res://.
+## CPU rasterization approximates the studio shader. Never loaded into the game.
+var zbuf := PackedFloat32Array()
+var img: Image
+var atlas: Image
+var cam: Transform3D
+var eye: Vector3
+const w := 960
+const h := 600
+const f := h*1.78
+var key_light := Vector3(-.48,.79,.69).normalized()
+
+func _initialize() -> void:
+	call_deferred("draw_all")
+
+func draw_all() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size()!=3:
+		push_error("Usage after -- : OUTPUT_DIR START_FRAME END_FRAME")
+		quit(1)
+		return
+	var output := args[0]
+	var begin := int(args[1])
+	var limit := int(args[2])
+	var actor = load("res://scenes/assets/angler_study.tscn").instantiate()
+	root.add_child(actor)
+	atlas = actor.ATLAS.get_image()
+	for frame in range(begin,limit):
+		var t := maxf(float(frame)/18.,0.)
+		if frame==-1: t=13.35
+		actor.pose(t)
+		var arc := sin(TAU*t/16.)
+		var a := 1.025-.56*arc
+		var cast : float = actor.weight(t,2.34,3.78,4.,4.82)
+		var fight : float = actor.weight(t,5.81,6.38,7.16,8.15)
+		var net : float = actor.weight(t,11.21,12.69,14.62,15.92)
+		var focus := Vector3(0,.637+.085*cast+.076*fight+.048*net,.321+.37*net)
+		var dist := 2.87+.28*cast+.12*fight+.59*net
+		var el := .092+.056*sin(t*PI*.25)+.13*net
+		if frame==-3:
+			focus=actor.parts.Head.position+Vector3(.0,-.018,.028)
+			dist=.68
+			a=.72
+			el=.0
+		elif frame==-2:
+			focus=actor.parts.Rod.position+Vector3(0,-.04,-.02)
+			dist=.69
+			a=.62
+			el=.4
+		elif frame==-1:
+			focus=Vector3(0,.94,.82)
+			dist=5.36
+			a=1.4
+			el=.14
+		eye = focus+Vector3(sin(a)*cos(el),sin(el),cos(a)*cos(el))*dist
+		cam = Transform3D(Basis.looking_at(focus-eye,Vector3.UP),eye).inverse()
+		img = Image.create(w,h,false,Image.FORMAT_RGB8)
+		zbuf.resize(w*h)
+		zbuf.fill(999.0)
+		for y in h:
+			img.fill_rect(Rect2i(0,y,w,1), Color("#b9cbc3").lerp(Color("#eee9dc"),float(y)/h))
+		for side in [-1.,1.]:
+			floor_shadow(Vector3(.27*side,0,.45-side*.052),.115,.52)
+			for end in [-1.,1.]:
+				floor_shadow(Vector3(side*.17,0,end*.17),.058,.42)
+		floor_shadow(Vector3(.025,0,.12),.57,.24)
+		for obj in actor.parts.values():
+			if obj.visible: draw_part(obj)
+		var error := OK
+		if frame<0:
+			var name: String = ["face","reel","net"][frame+3]
+			error = img.save_jpg(output.path_join(name+".jpg"),.96)
+		else:
+			error = img.save_png(output.path_join("%04d.png"%frame))
+		if error!=OK:
+			quit(1)
+			return
+	quit()
+
+func floor_shadow(pos: Vector3, radius: float, amount: float):
+	var q := cam*pos
+	var center := Vector2(w*.5-q.x*f/q.z,h*.5+q.y*f/q.z)
+	var rx := absf(f*radius/q.z)
+	var ry := rx*absf(eye.y/q.z)*.91
+	for y in range(maxi(0,int(center.y-ry)),mini(h,int(center.y+ry))):
+		for x in range(maxi(0,int(center.x-rx)),mini(w,int(center.x+rx))):
+			var d := Vector2((x-center.x)/rx,(y-center.y)/ry).length()
+			if d<1.:img.set_pixel(x,y,img.get_pixel(x,y).lerp(Color("#10241e"),amount*(1.-smoothstep(0,1,d))))
+
+func draw_part(part:MeshInstance3D):
+	var arrays = part.mesh.surface_get_arrays(0)
+	var pts:PackedVector3Array = arrays[0]
+	var nrm:PackedVector3Array = arrays[1]
+	var cols:PackedColorArray = arrays[3]
+	var tex:PackedVector2Array = arrays[4]
+	var side:PackedVector2Array = arrays[5]
+	var ids:PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var lights := PackedColorArray()
+	var spark := PackedColorArray()
+	var nb := part.basis.inverse().transposed()
+	for i in pts.size():
+		var p:Vector3 = part.transform*pts[i]
+		var q := cam*p
+		pts[i] = Vector3(w*.5-q.x*f/q.z,h*.5+q.y*f/q.z,-q.z)
+		var n:Vector3 = (nb*nrm[i]).normalized()
+		var view := (eye-p).normalized()
+		var key := clampf(n.dot(key_light)*.62+.42,0,1)
+		var rim := pow(1.-clampf(n.dot(view),0,1),3)
+		var c := cols[i]
+		var shine := .018
+		if c.a>.9: shine=.012
+		elif c.a>.5: shine=.55
+		elif c.a>.2: shine=.008
+		var gloss := pow(maxf(n.dot((view+key_light).normalized()),0),26 if shine<.2 else 72)
+		var low := smoothstep(-.11,.06,p.y)
+		lights.append((Color(.58,.66,.71)+Color(.54,.46,.36)*key+Color.WHITE*(.13*n.y))*low)
+		spark.append((Color(1,.93,.76)*shine*gloss+(Color(.052,.072,.092)+Color.WHITE*(shine*.48))*rim*(.7+.3*n.y))*low)
+	for i in range(0,ids.size(),3):
+		var ia := ids[i]
+		var ib := ids[i+1]
+		var ic := ids[i+2]
+		var a := pts[ia]
+		var b := pts[ib]
+		var c := pts[ic]
+		if minf(a.z,minf(b.z,c.z))<.01: continue
+		var x0 := maxi(0,floori(minf(a.x,minf(b.x,c.x))))
+		var x1 := mini(w,ceili(maxf(a.x,maxf(b.x,c.x))))
+		var y0 := maxi(0,floori(minf(a.y,minf(b.y,c.y))))
+		var y1 := mini(h,ceili(maxf(a.y,maxf(b.y,c.y))))
+		if x1<=x0 or y1<=y0: continue
+		var det := (b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y)
+		if absf(det)<.0001: continue
+		var mode := cols[ia].a
+		for y in range(y0,y1):
+			for x in range(x0,x1):
+				var l := ((b.y-c.y)*(x+.5-c.x)+(c.x-b.x)*(y+.5-c.y))/det
+				if l<0:continue
+				var m := ((c.y-a.y)*(x+.5-c.x)+(a.x-c.x)*(y+.5-c.y))/det
+				if m<0:continue
+				var r := 1.-l-m
+				if r<0:continue
+				var depth:=1./(l/a.z+m/b.z+r/c.z)
+				if depth>=zbuf[y*w+x]:continue
+				zbuf[y*w+x]=depth
+				l *= depth/a.z
+				m *= depth/b.z
+				r *= depth/c.z
+				var base:=cols[ia]*l+cols[ib]*m+cols[ic]*r
+				var uv:=tex[ia]*l+tex[ib]*m+tex[ic]*r
+				if mode>.9:
+					var uv2:=side[ia]*l+side[ib]*m+side[ic]*r
+					base = atlas.get_pixelv(Vector2i(uv*1254.)).lerp(atlas.get_pixelv(Vector2i(uv2*1254.)),base.r)*base.g*Color(1.03,.97,.91)
+				elif mode>.2 and mode<.5:
+					base *= .57+.95*atlas.get_pixelv(Vector2i((Vector2(.012,.515)+uv*Vector2(.475,.466))*1254)).g
+				var color:=base*(lights[ia]*l+lights[ib]*m+lights[ic]*r)+spark[ia]*l+spark[ib]*m+spark[ic]*r
+				img.set_pixel(x,y,color)
