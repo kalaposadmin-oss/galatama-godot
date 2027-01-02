@@ -99,6 +99,8 @@ var false_taste_cycles := 0
 var lele_slot := -1
 var lele_rig_length := 1.5
 var lele_bottom := 1.8
+var lele_pattern := ""
+var lele_recent: Array[String] = []
 
 func configure_lele(slot: int, rig_length: float) -> void:
 	lele_slot = clampi(slot, 0, LeleBehavior.PROFILES.size()-1)
@@ -216,6 +218,10 @@ func pick_profile() -> void:
 		fish_weight = snappedf(rng.randf_range(bounds.x, bounds.y), .01)
 		weight_force = sqrt(fish_weight / .85)
 		fish_power = float(profile.power) * lerpf(1.0, weight_force, .72)
+		lele_pattern = LeleBehavior.choose_pattern(rng, lele_recent, false, false)
+		lele_recent.append(lele_pattern)
+		while lele_recent.size() > 2:
+			lele_recent.pop_front()
 		false_taste_cycles = 0
 		move_bag.clear()
 		final_surge = false
@@ -459,7 +465,15 @@ func update_bite(dt: float) -> void:
 	if not challenge_profile.is_empty():
 		down *= float(challenge_profile.dip) * float(challenge_pattern.get("bite_depth",1.0))
 		speed *= float(challenge_pattern.get("bite_speed",1.0))
+	if lele_slot >= 0:
+		match lele_pattern:
+			"direct_take": down *= 1.35
+			"slow_pull": down *= lerpf(.35, 1.0, smoothstep(0.0, .9, elapsed))
+			"intermittent_pull": down *= .65 + .35 * sin(elapsed * 12.0)
+			"side_pull": speed *= 1.65
 	var pull_dir := Vector3(bite_side*(1.0 if profile_id==2 else .46),0,-.63).normalized()
+	if lele_slot >= 0 and lele_pattern == "side_pull":
+		pull_dir = Vector3(bite_side,0,-.25).normalized()
 	if not challenge_pattern.is_empty():
 		pull_dir = Vector3(bite_side*float(challenge_pattern.get("side_pull",.46)),0,-.63).normalized()
 	bite_target = bite_origin + pull_dir * (0.09 + speed*minf(elapsed,2.2))
@@ -510,6 +524,14 @@ func update_wait(dt: float) -> void:
 		tension=lerpf(tension,dip*13,minf(dt*21,1.0))
 		move_fish(hook+Vector3(.05,-.02,-.04),.30,dt)
 		if elapsed>=taste_time:
+			if lele_slot >= 0 and lele_pattern in ["contact_only", "take_release"]:
+				lele_pattern = LeleBehavior.choose_pattern(rng, lele_recent, false, false)
+				lele_recent.append(lele_pattern)
+				while lele_recent.size() > 2:
+					lele_recent.pop_front()
+				wait_time = rng.randf_range(1.4,3.2)
+				set_phase("wait")
+				return
 			if false_taste_cycles > 0 or rng.randf()<.12:
 				false_taste_cycles = maxi(0,false_taste_cycles-1)
 				wait_time=rng.randf_range(1.4,3.2)
@@ -638,7 +660,7 @@ func step(dt: float) -> void:
 				hook=bait_hook_at(bob)
 				impact_time=clock
 				impact_pos=bob
-				line_length=rod_tip.distance_to(bob)+bob.distance_to(hook)+.42
+				line_length=rod_tip.distance_to(bob)+(bob.distance_to(hook) if lele_slot >= 0 else LEADER)+.42
 				set_phase("settle")
 		"settle","wait","approach","taste":
 			update_wait(dt)
