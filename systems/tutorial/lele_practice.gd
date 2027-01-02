@@ -1,5 +1,9 @@
 extends "res://scripts/training.gd"
-## Initial playable practice; does not award curriculum completion.
+## Guided catch followed by five scored catches, using shared progress storage.
+const Progress = preload("res://systems/tutorial/tutorial_progress.gd")
+var progress: Progress
+var save_error := OK
+var final_score := 0
 var coach: Label
 var previous_hint := ""
 var challenge_slot := 0
@@ -8,9 +12,17 @@ var seen_landed := 0
 var challenge_done := false
 
 func _ready() -> void:
+	progress = Progress.new()
+	save_error = progress.begin("lele")
+	if save_error == OK:
+		var saved := progress.snapshot("lele")
+		guided_done = progress.next_mission("lele").is_empty()
+		challenge_slot = int(saved.challenge_catches)
+		challenge_done = bool(saved.completed)
+		final_score = int(saved.best_score)
 	var rig := float(get_tree().get_meta("lele_rig_length", 1.5))
 	get_tree().remove_meta("lele_rig_length")
-	sim.configure_lele(0, rig)
+	sim.configure_lele(mini(challenge_slot,4), rig)
 	super._ready()
 	fish_obj.set_species("Lele")
 	var layer := CanvasLayer.new()
@@ -32,13 +44,26 @@ func _physics_process(dt: float) -> void:
 	if is_instance_valid(coach):
 		if sim.landed > seen_landed:
 			seen_landed = sim.landed
-			if not guided_done:
-				guided_done = true
-			else:
-				challenge_slot += 1
-				challenge_done = challenge_slot >= 5
-			if not challenge_done:
-				sim.configure_lele(challenge_slot, sim.lele_rig_length)
+			if not challenge_done and save_error == OK:
+				if not guided_done:
+					for mission in ["depth","float","strike","fight","landing"]:
+						save_error = progress.complete_mission("lele", mission)
+						if save_error != OK: break
+					guided_done = save_error == OK
+				else:
+					var capture: Dictionary = sim.last_capture
+					var duration := maxf(.01,float(capture.get("duration",0)))
+					var score := roundi(50.0 + 50.0 * clampf(float(capture.get("safe",0))/duration,0,1))
+					save_error = progress.record_challenge_catch("lele", score)
+					if save_error == OK:
+						var saved := progress.snapshot("lele")
+						challenge_slot = int(saved.challenge_catches)
+						if challenge_slot >= 5:
+							final_score = roundi(float(saved.get("challenge_score_total",0))/5.0)
+							save_error = progress.finish("lele",final_score)
+							challenge_done = save_error == OK
+				if not challenge_done:
+					sim.configure_lele(mini(challenge_slot,4), sim.lele_rig_length)
 		update_coach()
 
 func update_coach() -> void:
@@ -54,7 +79,9 @@ func update_coach() -> void:
 	var stage := "Latihan awal" if not guided_done else "Tantangan %d/5" % mini(challenge_slot+1,5)
 	if challenge_done:
 		stage = "5/5 selesai"
-		hint = "Semua karakter tertangkap. Evaluasi menyusul."
+		hint = "Nilai %d/100. Bawal terbuka." % final_score
+	if save_error != OK:
+		hint = "Progres gagal disimpan: " + error_string(save_error)
 	hint = stage + " · " + hint
 	if hint != previous_hint:
 		previous_hint = hint
