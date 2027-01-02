@@ -1,14 +1,14 @@
 name: Godot Web Preview
 on:
   push:
-    branches: [main]
+    branches: [main, codex/architecture-refactor]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: galatama-pages
+  group: galatama-web-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -55,7 +55,15 @@ jobs:
           test -s export/index.pck
           test -s export/index.js
           touch export/.nojekyll
+      - name: Upload development ZIP
+        if: github.ref == 'refs/heads/codex/architecture-refactor'
+        uses: actions/upload-artifact@v4
+        with:
+          name: galatama-lele-dev
+          path: export/
+          retention-days: 14
       - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4
         with:
           path: export
