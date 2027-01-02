@@ -135,8 +135,30 @@ func _draw() -> void:
 		txt("Tarik ke belakang, ayun, lepas.",Vector2(34,150),14,MUTED)
 		txt("Spot: kiri teduh · dekat tepi",Vector2(34,177),13,GOLD)
 		panel(Rect2(980,130,280,71),DARK,Color(.88,.94,.82,.16),12)
-		txt("LATIHAN PILIHAN",Vector2(994,152),11,MUTED,true)
-		txt(sim.goal_label(),Vector2(994,177),13,WHITE,true)
+		if game.has_method("tutorial_cast_title"):
+			txt(game.tutorial_cast_title(),Vector2(994,152),11,GOLD,true)
+			var words: PackedStringArray = game.tutorial_cast_message().split(" ")
+			var row := ""
+			var yy := 174
+			for word in words:
+				var candidate := row + (" " if not row.is_empty() else "") + word
+				if REG.get_string_size(candidate,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x > 252 and not row.is_empty():
+					txt(row,Vector2(994,yy),12,WHITE)
+					yy += 15
+					row = word
+				else:
+					row = candidate
+			txt(row,Vector2(994,yy),12,WHITE)
+		else:
+			txt("LATIHAN PILIHAN",Vector2(994,152),11,MUTED,true)
+			txt(sim.goal_label(),Vector2(994,177),13,WHITE,true)
+	if game.help and game.has_method("tutorial_cast_title") and sim.phase in ["settle","wait"]:
+		panel(Rect2(980,76,280,78),DARK,Color(.88,.94,.82,.16),12)
+		txt(game.tutorial_cast_title(),Vector2(994,99),11,GOLD,true)
+		var line_text := String(game.tutorial_cast_message())
+		var split_at := line_text.rfind(" ",mini(38,line_text.length()-1))
+		txt(line_text.substr(0,split_at) if split_at > 0 else line_text,Vector2(994,121),12,WHITE)
+		if split_at > 0: txt(line_text.substr(split_at+1),Vector2(994,138),12,WHITE)
 	var zoom_on: bool=sim.phase not in ["ready","charging","casting","result","landing"]
 	if zoom_on:
 		var cue: bool=sim.can_strike() and game.help

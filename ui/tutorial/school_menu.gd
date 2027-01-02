@@ -1,5 +1,6 @@
 extends Control
 ## Single layout transform for drawing and pointer hit testing on any landscape ratio.
+const Pond = preload("res://ui/tutorial/master_pond.gd")
 const Catalog = preload("res://systems/tutorial/tutorial_catalog.gd")
 const Progress = preload("res://systems/tutorial/tutorial_progress.gd")
 const FONT = preload("res://assets/Inter-Regular.ttf")
@@ -19,6 +20,7 @@ var navigating := false
 
 func _ready() -> void:
 	if progress == null: progress = Progress.new()
+	add_child(Pond.new())
 	for lesson in Catalog.LESSONS:
 		textures.append(load(lesson.art_path) as Texture2D)
 	if progress.load_error != OK:
@@ -70,7 +72,7 @@ func wrap_text(value: String, at: Vector2, width: float, px: int) -> void:
 	if not line.is_empty(): text_at(line, Vector2(at.x,y), px, MUTED)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#102820"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(.02,.055,.04,.48))
 	draw_set_transform(origin(), 0, Vector2.ONE*scale_factor())
 	panel(BACK, Color("#1c392e"), Color("#55705f"))
 	center("KEMBALI", BACK, 16, WHITE)
@@ -84,10 +86,15 @@ func _draw() -> void:
 		var state := progress.status(lesson.id)
 		var entry := progress.snapshot(lesson.id)
 		var locked := state == "locked"
-		panel(rect, Color("#19362b"), GOLD if i == selected else Color("#426452"), 20)
+		panel(rect, Color(.035,.08,.067,.94), GOLD if i == selected else Color("#426452"), 20)
 		text_at("%02d  /  %s" % [i+1, STATUS[state]], pos+Vector2(20,33), 16, MUTED if locked else GOLD, true)
 		var image_rect := Rect2(pos+Vector2(20,51), Vector2(344,156))
-		panel(image_rect, Color("#112820"), Color("#3d5b49"), 10)
+		panel(image_rect, Color(.05,.12,.10,.92), Color("#3d5b49"), 10)
+		# Match the water tone across all species, preserving approved source art.
+		var nila_tex := textures[0]
+		if nila_tex != null:
+			var dim := nila_tex.get_size()
+			draw_texture_rect_region(nila_tex,image_rect.grow(-4),Rect2(Vector2(0,dim.y*.90),Vector2(dim.x,dim.y*.095)),Color(.65,.65,.65) if locked else Color.WHITE)
 		var tex := textures[i]
 		if tex != null:
 			var factor := minf(332.0/tex.get_width(), 146.0/tex.get_height())
@@ -100,16 +107,16 @@ func _draw() -> void:
 		if locked:
 			detail = "Selesaikan " + Catalog.find(lesson.prerequisite).title + " untuk membuka."
 		elif lesson.id == "nila":
-			detail = "Latihan dasar: %d tangkapan tercatat" % int(entry.practice_catches)
+			detail = "%d/2 materi awal · %d tangkapan" % [mini(entry.missions.size(),2), int(entry.practice_catches)]
 		else:
 			detail = "Materi lengkap sedang disiapkan."
 		text_at(detail, pos+Vector2(20,366), 15, MUTED)
 		var enabled: bool = not locked and lesson.id == "nila" and progress.load_error == OK
 		var button := button_rect(i)
 		panel(button, GOLD if enabled else Color("#294437"), GOLD if enabled else Color("#4a6355"), 11)
-		var label := "TERKUNCI" if locked else ("BELUM TERSEDIA" if not enabled else ("LANJUT LATIHAN" if entry.started else "MULAI LATIHAN"))
+		var label := "TERKUNCI" if locked else ("BELUM TERSEDIA" if not enabled else ("LANJUT BELAJAR" if entry.started else "MULAI BELAJAR"))
 		center(label, button, 20, Color("#163126") if enabled else MUTED)
-	text_at("Tahap awal: latihan Nila tersedia. Misi berpemandu menyusul; latihan ini belum membuka Lele.", Vector2(42,664), 15, MUTED)
+	text_at("Nila: kenali alat, lihat contoh, lalu praktik lempar. Materi berikutnya menyusul.", Vector2(42,664), 15, MUTED)
 	if not message.is_empty(): text_at(message, Vector2(42,695), 15, GOLD, true)
 
 func activate(index: int) -> void:
@@ -125,7 +132,7 @@ func activate(index: int) -> void:
 		queue_redraw()
 		return
 	navigating = true
-	get_tree().change_scene_to_file("res://scenes/tutorial/nila_practice.tscn")
+	get_tree().change_scene_to_file("res://scenes/tutorial/nila_intro.tscn")
 
 func go_back() -> void:
 	if navigating: return

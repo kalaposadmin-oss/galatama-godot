@@ -147,3 +147,7 @@ Cast follow-through, line sway, camera response and float settling scale with ca
 ## Sekolah Memancing — Batch 01–02
 
 Menu utama sekarang menyediakan Sekolah Memancing (Nila, Lele, Bawal). Nila membuka latihan dasar yang sama dengan demo asli dan menyimpan jumlah tangkapan latihan di profil lokal `user://tutorial_progress.json`. Lele dan Bawal belum dapat dimainkan; prasyarat serta API penyelesaian misi sudah disiapkan. Latihan dasar tidak menyelesaikan tutorial lengkap. Nilai rendah tidak menjadi gerbang progres. Lihat [dokumentasi implementasi dan hasil uji](docs/TUTORIAL_FOUNDATION_BATCH_01_02.md). Pemandu, demonstrasi dan evaluasi menyusul.
+
+### Development — Tutorial Batch 03A
+
+Sekolah Nila: pengenalan Kak Bima, perlengkapan model 3D, contoh lempar nyata, praktik lempar berumpan balik adaptif, dan penyimpanan checkpoint. Latihan bebas tetap tersedia. Materi lanjutan belum terbuka. Lihat [dokumentasi Batch 03A](docs/TUTORIAL_BATCH_03A.md).

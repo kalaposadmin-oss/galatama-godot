@@ -24,8 +24,10 @@ def build(dest: Path, runtime: Path):
     sources = ['project.godot', 'export_presets.cfg', 'scenes/main_menu.tscn', 'scenes/training.tscn']
     sources += ['scripts/' + n + '.gd' for n in ('main_menu', 'main_menu_hud', 'training', 'fishing_sim', 'fish_profiles', 'fish_model', 'fishing_hud')]
     sources += [str(p.relative_to(ROOT)) for folder in ('resources/tutorial', 'systems/tutorial', 'scenes/tutorial', 'ui/tutorial') for p in (ROOT / folder).rglob('*') if p.is_file()]
-    sources += ['shaders/' + n + '.gdshader' for n in ('bank', 'pond', 'fish')]
-    sources += ['assets/' + n + suffix for n in ('shore.png', 'nila.png', 'lele.webp', 'bawal.webp', 'Inter-Regular.ttf', 'Inter-Bold.ttf', 'Montserrat-BoldItalic.ttf') for suffix in ('', '.import')]
+    sources += ['scripts/arena/study/' + n + '.gd' for n in ('angler','portrait','outfit','grip','surface')]
+    sources += ['scripts/assets/' + n + '.gd' for n in ('fishing_tackle_factory','fishing_tackle_detail_factory')]
+    sources += ['shaders/' + n + '.gdshader' for n in ('bank', 'pond', 'fish','angler_study')]
+    sources += ['assets/' + n + suffix for n in ('arena_atlas.webp', 'bima_atlas.webp', 'shore.png', 'nila.png', 'lele.webp', 'bawal.webp', 'Inter-Regular.ttf', 'Inter-Bold.ttf', 'Montserrat-BoldItalic.ttf') for suffix in ('', '.import')]
     sources += ['assets/INTER_OFL.txt', 'assets/MONTSERRAT_OFL.txt']
     with tempfile.TemporaryDirectory(prefix='galatama-school-') as tmp:
         project = Path(tmp)
@@ -61,7 +63,7 @@ def build(dest: Path, runtime: Path):
     for name in ('INTER_OFL.txt','MONTSERRAT_OFL.txt'):
         shutil.copyfile(ROOT/'assets'/name,dest/name)
     pack=(dest/'index.pck').read_bytes()
-    if not pack.startswith(b'GDPC') or not all(s in pack for s in (b'school_menu',b'nila_practice',b'fishing_sim')) or b'arena_showcase' in pack:
+    if not pack.startswith(b'GDPC') or not all(s in pack for s in (b'school_menu',b'nila_practice',b'nila_intro',b'nila_cast_demo',b'nila_guided',b'fishing_sim')) or b'arena_showcase' in pack:
         raise RuntimeError('Unexpected PCK contents')
     files={p.name:p.stat().st_size for p in dest.iterdir()}
     (dest/'build-manifest.json').write_text(json.dumps({'godot':version,'files':files,'source_allowlist':sources},indent=2))

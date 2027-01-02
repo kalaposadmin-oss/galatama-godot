@@ -6,7 +6,11 @@ var water_material: StandardMaterial3D
 var elapsed := 0.0
 
 func _ready() -> void:
-	build_arena()
+	# Legacy isolated asset packs retain their existing fallback.
+	if ResourceLoader.exists("res://ui/tutorial/master_pond.gd"):
+		add_child(load("res://ui/tutorial/master_pond.gd").new())
+	else:
+		build_arena()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var hud := MenuHUD.new()

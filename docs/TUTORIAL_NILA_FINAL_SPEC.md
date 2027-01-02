@@ -1,9 +1,9 @@
 # GALATAMA — Final Specification Tutorial Nila
 
-> Update Batch 01–02: menu sekolah, penyimpanan progres, katalog kurikulum dan latihan dasar Nila sudah tersedia. Misi berpemandu, tantangan akhir, evaluasi dan tutorial Lele/Bawal masih rencana. Lihat [status implementasi aktual](TUTORIAL_FOUNDATION_BATCH_01_02.md).
+> Update Batch 03A: pengenalan Kak Bima dan perlengkapan 3D, demonstrasi lempar asli, praktik lempar adaptif dan checkpoint introduction/cast sudah diimplementasikan. Misi membaca kambangan, sentakan, fight, serok, tantangan lima ikan dan evaluasi masih rencana. Lihat [Batch 03A](TUTORIAL_BATCH_03A.md).
 
 **Versi:** 1.0  
-**Status:** Spesifikasi desain disetujui; belum diimplementasikan  
+**Status:** Spesifikasi desain disetujui; implementasi sebagian hingga Batch 03A
 **Engine:** Godot 4.8  
 **Repository:** kalaposadmin-oss/galatama-godot  
 **Branch target:** codex/architecture-refactor
@@ -12,7 +12,7 @@ Dokumen ini mengunci rancangan pengalaman Tutorial Nila dan batas teknis impleme
 
 ## 1. Tujuan dan prinsip desain
 
-Tutorial Nila adalah pelajaran pertama dalam jalur belajar GALATAMA. Pemain belajar melalui praktik di kolam, dengan pemandu pemancing senior yang memberi bantuan adaptif.
+Tutorial Nila adalah pelajaran pertama dalam jalur belajar GALATAMA. Pemain belajar melalui praktik di kolam, dengan pemandu pemancing muda bernama Kak Bima yang memberi bantuan adaptif.
 
 Lima kemampuan yang diajarkan:
 1. Mengarahkan dan melempar umpan.

@@ -1,0 +1,41 @@
+# GALATAMA — Batch 03A: fondasi pengenalan dan lemparan Nila
+
+## Baseline dan batas perubahan
+
+- Branch: `codex/architecture-refactor`
+- Baseline GitHub: `5c1279663ee3b2881201f05f66ddafe6c167a898`, tree `d15e2e007ea2e95808a3021793fe22ea7fd2c86e`.
+- Engine: Godot 4.8.stable.official.6b1d9928d, Compatibility renderer.
+- Design: arena master Tirta Desa siang hari (panorama kebun, air hijau, panel gelap translusen, aksen emas, Inter). Tidak mengganti dengan arena malam low-poly atau gambar statis pengganti gameplay.
+- `scripts/training.gd`, `scripts/fishing_sim.gd`, profil ikan, shader gameplay, kontrol, audio, getaran, kamera first-person, dan aset gameplay asli tidak berubah. Tidak ada badan/tangan pemain lokal.
+- Tidak mengubah branch main, merge, ataupun deployment produksi.
+
+## Perjalanan pemain
+
+1. Home: Sekolah Memancing menjadi aksi utama; Latihan Bebas tetap membawa ke demo lama; Cara Bermain adalah ringkasan aturan; kompetisi belum tersedia.
+2. Sekolah: kartu Nila, Lele, Bawal; status/progres nyata dari penyimpanan lama. Lele/Bawal tetap terkunci.
+3. Nila: Kak Bima, model 3D dengan mesh, rig dan pose karakter pemancing yang telah ACC. Khusus mentor, atlas wajah clean-shaven dengan senyum ringan dibuat melalui GPT ImageGen dari atlas karakter approved; kompres WebP 1024x1024. Tidak mengambil model eksternal. Atlas lama dan ukuran leher tidak diubah. Mentor berpakaian kasual dengan jersey dan topi, berbicara lewat teks, belum ada voice atau lip sync.
+4. Pengenalan nyata: joran, reel/drag, senar, kambangan, pemberat, kail+umpan, serok. Model dari factory asli, satu objek aktif per tahap, pencahayaan kolam master, sedikit rotasi untuk melihat bentuk. Alat disediakan, tidak ada pilihan/tuning gear.
+5. Demonstrasi langsung: scene turunan training menjalankan simulasi asli (target bidik, fase charge, nilai ideal, cast, terbang, settle). Bukan video atau gambar; menggunakan joran, senar, kambangan, kamera asli. HUD demonstrasi menjelaskan proses, dapat ulang/kembali, tidak menghitung lemparan praktik. Setelah contoh selesai dan pemain menekan Coba Sendiri, checkpoint introduction disimpan.
+6. Praktik: wrapper Nila mengamati event cast dan landing sebenarnya. Ambang akurasi 0,70 m sama dengan goal latihan lama. Selisih ditampilkan berdasarkan cast_error; lebih jauh/dekat dibanding jarak target memberi saran mengurangi/menambah tenaga. Dua kesalahan beruntun memperjelas saran; keberhasilan berulang mengurangi panjang petunjuk. Bantuan tampil di area HUD yang sudah tersedia, tidak memblokir input, tidak mengubah RNG/parameter. Toggle Bantuan lama menyembunyikan feedback.
+7. Satu lemparan akurat mencatat checkpoint cast. Progres sesi dapat dilanjutkan dari kartu Nila melalui Langsung Praktik; materi pengenalan bisa diulang. Tangkapan tetap tercatat seperti sebelumnya. Tidak ada nilai minimum, tidak membuka Lele, misi float berikutnya belum diimplementasikan.
+
+## Modul
+
+- `ui/tutorial/master_pond.gd`: latar menu dan sekolah, komposisi panorama/air/shader asli, tanpa FishingSim atau SubViewport. Refresh parameter air maksimum sekitar 20 Hz; skala mobile seperti demo. Paket showcase terisolasi lama mempertahankan fallback menu bila modul ini tidak ikut.
+- `ui/tutorial/nila_intro.gd` + scene: tahap pengenalan, model asli/atlas mentor, layout transform sama untuk gambar dan hit-test. Tidak mengedit mesh atau parameter peralatan asli.
+- `systems/tutorial/nila_cast_demo.gd` + `ui/tutorial/cast_demo_hud.gd`: demonstrasi dengan sim sendiri di scene terpisah (tidak menyalin aturan atau menyentuh state praktik aktif), transisi checkpoint hanya sesudah demo selesai.
+- `systems/tutorial/cast_coach.gd`: observasi read-only cast; menyimpan checkpoint lewat TutorialProgress, bukan menulis FishingSim. Streak bantuan dihitung per sesi, bukan tersimpan permanen. Empat level bantuan formal lintas kemampuan belum tersedia.
+- `systems/tutorial/nila_guided.gd`: turunan adapter praktik Nila, memanggil loop asli dan observer.
+- `scripts/fishing_hud.gd`: hanya tambahan cabang display bagi scene yang menawarkan metode coach. Mode free practice tidak berubah.
+- `tools/build_tutorial_preview.py`: allowlist aset mentor, pabrik peralatan, scene tutorial; runtime Web 4.8 lama yang sama, persistence browser diaktifkan, tidak menyertakan arena bot/showcase.
+- Simpan progres: `user://tutorial_progress.json` schema v1 (tidak dimigrasi); hanya checkpoint selesai dan hasil tangkapan tersimpan. Jika keluar di tengah pengenalan, ulang dari awal. Tidak ada akun/cloud sync.
+
+## Pengujian
+
+- Godot import/editor dan parser, test headless seluruh `tests/check_*.gd`, data user diisolasi. Route menguji menu sekolah, kedelapan objek 3D, layout intro 4 ukuran, touch hit-test, demo aktual/replay/guard, progres, 1.942 frame deterministik setara dengan simulasi asli, tangkapan, koreksi berulang, dan kembali menu.
+- Pengujian otomatis bukan validasi mutu visual atau benchmark HP nyata. Browser memerlukan WebGL2. Batas pengujian rendering dan hasil deploy harus dicatat pada laporan milestone.
+- Preview hanya development untuk review; bukan rilis produksi.
+
+## Berikutnya — setelah persetujuan pengguna
+
+Batch 03B: membaca kambangan dan sentakan. Lanjut fight/landing berikutnya, lalu misi lima nila dan evaluasi. Tidak termasuk pekerjaan Batch 03A. Review visual mentor, framing perlengkapan, keterbacaan HP, dan sensasi casting dahulu.

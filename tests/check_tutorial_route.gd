@@ -37,8 +37,50 @@ func run() -> void:
 	check(school.name=="SchoolMenu","Menu navigates to school")
 	school.activate(0)
 	await scene_changed
+	var intro = current_scene
+	check(intro.name=="NilaIntro","School opens guided introduction")
+	intro.set_process(false)
+	for dimensions in [Vector2(1280,720),Vector2(640,360),Vector2(844,390),Vector2(1024,768)]:
+		intro.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		intro.size = dimensions
+		await process_frame
+		var button = intro.NEXT
+		var start: Vector2 = intro.origin()+button.position*intro.scale_factor()
+		var end: Vector2 = intro.origin()+button.end*intro.scale_factor()
+		check(start.x>=0 and start.y>=0 and end.x<=dimensions.x and end.y<=dimensions.y and button.size.y*intro.scale_factor()>=27,"Intro touch target "+str(dimensions))
+		var touch := InputEventScreenTouch.new()
+		touch.position = intro.origin()+button.get_center()*intro.scale_factor()
+		touch.pressed = true
+		intro.select_stage(0)
+		intro._gui_input(touch)
+		check(intro.stage==1,"Intro touchscreen advances on same layout")
+	for i in intro.TOPICS.size():
+		intro.select_stage(i)
+		check(is_instance_valid(intro.model) and intro.model.find_children("*","MeshInstance3D",true,false).size()>0,"Real mesh introduction stage %d" % i)
+	intro.advance()
+	await scene_changed
+	var demo = current_scene
+	check(demo.name=="NilaCastDemo" and demo.camera.fov==52.0,"Actual original cast demonstration")
+	demo.set_physics_process(false)
+	demo.set_process(false)
+	for i in 600:
+		demo._physics_process(1./60.)
+		if demo.demo_done: break
+	check(demo.demo_done and demo.sim.casts==1 and demo.sim.cast_error<=.70,"Original simulated demonstration lands accurately")
+	demo.replay()
+	check(not demo.demo_done and demo.sim.phase=="ready","Replay resets demonstration")
+	demo.finish_demo()
+	check(not demo.navigating,"Cannot credit incomplete demonstration")
+	for i in 600:
+		demo._physics_process(1./60.)
+		if demo.demo_done: break
+	check(demo.demo_done and demo.sim.casts==2,"Replay uses same simulation")
+	check(Progress.new().snapshot("nila").missions.is_empty(),"Automatic demo cannot credit practice")
+	demo.finish_demo()
+	await scene_changed
 	var practice = current_scene
-	check(practice.name=="NilaPractice" and practice.camera.fov==52.0,"Original first person scene")
+	check(Progress.new().snapshot("nila").missions==["introduction"],"Introduction saved only after demonstration")
+	check(practice.name=="NilaGuided" and practice.camera.fov==52.0,"Original first person scene")
 	practice.set_process(false)
 	practice.set_physics_process(false)
 	var base := Sim.new()
@@ -53,6 +95,7 @@ func run() -> void:
 			drive(s)
 			s.step(1./60.)
 		practice.tutorial_session.observe_landed(practice.sim.landed)
+		practice.coach.observe(practice.sim)
 		var equal: bool = base.rng.state==practice.sim.rng.state
 		for prop in base.get_property_list():
 			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and prop.name!="rng":
@@ -62,6 +105,30 @@ func run() -> void:
 		if base.phase=="result": break
 	check(base.result_ok and practice.sim.result=="Nila","Actual seeded catch")
 	check(Progress.new().snapshot("nila").practice_catches==1,"Actual catch persisted")
+	# Real simulation, repeated misses, successful cast, idempotency.
+	var coach = practice.coach
+	var sample := Sim.new()
+	coach.seen_casts = 0
+	for i in 2:
+		sample.reset()
+		sample.set_aim(Vector3(0,0,-10))
+		sample.cast(.12)
+		for j in 240:
+			sample.step(1./60.)
+			coach.observe(sample)
+			if sample.phase=="settle": break
+	check(coach.consecutive_errors>=2 and coach.message.contains("ayunan"),"Repeated practical miss receives stronger advice")
+	sample.reset()
+	sample.set_aim(Vector3(0,0,-6))
+	sample.cast(sample.ideal_power())
+	for j in 240:
+		sample.step(1./60.)
+		coach.observe(sample)
+		if sample.phase=="settle": break
+	check(coach.complete and Progress.new().snapshot("nila").missions==["introduction","cast"],"Accurate actual cast persists checkpoint")
+	coach.observe(sample)
+	check(Progress.new().snapshot("nila").missions.size()==2,"Repeated frame no duplicate progress")
+	check(not Progress.new().is_unlocked("lele"),"Batch 03A does not unlock Lele")
 	practice.paused=true
 	practice.pointer_down(0,root.get_visible_rect().size*Vector2(0.5,0.625))
 	await scene_changed
