@@ -58,3 +58,8 @@ Laporan pengguna: tombol aktif memunculkan "Progres belum tersimpan. Coba lagi."
 - Tes foundation memeriksa urutan ketiga kurikulum secara eksplisit, sehingga daftar kosong tidak bisa lolos.
 - Builder preview dan CI kini menjalankan ulang foundation, route, dan storage terhadap PCK hasil export dari direktori terisolasi. Build harus berhenti bila hasil ekspor tidak dapat dipakai.
 - Hasil PCK khusus sekolah: 68 pemeriksaan foundation, 1.979 pemeriksaan route (termasuk klik Coba Sendiri, transisi ke praktik, progres, 1.942 frame simulasi setara) dan 19 pemeriksaan storage, semuanya lulus. Browser fisik/WebGL2 masih perlu review pengguna; pengujian PCK menggunakan Godot headless, bukan browser.
+
+## Revisi review: praktik utuh dengan freeze
+Lihat [TUTORIAL_NILA_GUIDED_LOOP.md](TUTORIAL_NILA_GUIDED_LOOP.md) untuk
+perubahan alur, checkpoint per tahap, latihan terbimbing, dan tantangan.
+Bagian alur praktik lempar saja di atas merupakan tahap historis sebelum revisi.

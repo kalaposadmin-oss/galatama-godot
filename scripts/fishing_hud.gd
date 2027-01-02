@@ -298,7 +298,10 @@ func _draw() -> void:
 		draw_rect(Rect2(565,526,285,8),Color(.85,.94,.85,.12))
 		draw_rect(Rect2(565,526,285*(1-clampf(sim.line_wear,0,1)),8),wear_col)
 	if sim.phase in ["ready","charging","wait","taste","approach","bite","fight"]:
-		center("Laptop · klik air · WASD joran · SPASI aksi · Q/F drag · E serok · R ulang",640,692,11,Color(.89,.94,.84,.78))
+		var keyboard_hint := "Laptop · klik air · WASD joran · SPASI aksi · Q/F drag · E serok · R ulang"
+		if game.has_method("guided_keys_only") and game.guided_keys_only():
+			keyboard_hint = "Laptop · klik air · WASD joran · SPASI aksi · Q/F drag · E serok"
+		center(keyboard_hint,640,692,11,Color(.89,.94,.84,.78))
 	if sim.phase=="result":
 		result_card(sim)
 	if game.book_open:

@@ -55,6 +55,10 @@ func _valid_entry(id: String, entry: Variant) -> bool:
 		var n: Variant = entry.get(key)
 		if not (n is float or n is int) or n < 0 or n > 100000000 or floorf(n) != n:
 			return false
+	if entry.has("challenge_score_total"):
+		var total: Variant = entry.challenge_score_total
+		if not (total is int or total is float) or total < 0 or total > 100 * entry.challenge_catches or floorf(total) != total:
+			return false
 	if entry.best_score > 100 or entry.missions.size() > Catalog.find(id).missions.size():
 		return false
 	for i in entry.missions.size():
@@ -110,13 +114,15 @@ func complete_mission(id: String, mission: String) -> Error:
 	p.missions.append(mission)
 	return _store(id, p)
 
-func record_challenge_catch(id: String) -> Error:
+func record_challenge_catch(id: String, score: int = 0) -> Error:
 	if not is_unlocked(id): return ERR_UNAUTHORIZED
 	var lesson := Catalog.find(id)
 	var p := snapshot(id)
 	if not p.started or not next_mission(id).is_empty() or lesson.challenge_target <= 0:
 		return ERR_INVALID_PARAMETER
-	p.challenge_catches = mini(int(p.challenge_catches) + 1, lesson.challenge_target)
+	if int(p.challenge_catches) < lesson.challenge_target:
+		p.challenge_score_total = int(p.get("challenge_score_total",0)) + clampi(score,0,100)
+		p.challenge_catches = int(p.challenge_catches) + 1
 	return _store(id, p)
 
 func finish(id: String, score: int) -> Error:

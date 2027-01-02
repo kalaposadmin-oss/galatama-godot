@@ -340,3 +340,10 @@ Tutorial Nila dapat dinyatakan siap setelah:
 - Dokumentasi implementasi mencerminkan kode yang benar-benar dibuat.
 
 **Status akhir dokumen:** spesifikasi desain disetujui; fondasi Batch 01–02 tersedia, misi dan tantangan lengkap belum diimplementasikan.
+
+## Revisi keputusan pengguna setelah review 03A
+Untuk putaran panduan pertama saja, pengguna menyetujui freeze pembelajaran
+pada tindakan penting dan retry per tahap, bukan latihan bebas setelah lempar.
+Ketentuan lama tanpa freeze tetap berlaku untuk latihan terbimbing, tantangan
+dan permainan normal. Lihat [implementasi aktual](TUTORIAL_NILA_GUIDED_LOOP.md)
+untuk ambang awal, checkpoint, evaluasi dan batasan.

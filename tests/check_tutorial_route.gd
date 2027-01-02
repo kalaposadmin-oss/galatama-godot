@@ -1,6 +1,7 @@
 extends SceneTree
 ## Run with a fresh XDG_DATA_HOME; do not mutate an existing player profile.
 const Progress = preload("res://systems/tutorial/tutorial_progress.gd")
+const Coach = preload("res://systems/tutorial/cast_coach.gd")
 const Sim = preload("res://scripts/fishing_sim.gd")
 var failures := 0
 var checks := 0
@@ -90,8 +91,12 @@ func run() -> void:
 	var practice = current_scene
 	check(Progress.new().snapshot("nila").missions==["introduction"],"Introduction saved only after demonstration")
 	check(practice.name=="NilaGuided" and practice.camera.fov==52.0,"Original first person scene")
+	change_scene_to_file("res://scenes/tutorial/nila_practice.tscn")
+	await scene_changed
+	practice = current_scene
 	practice.set_process(false)
 	practice.set_physics_process(false)
+	var coach = Coach.new(practice.tutorial_session.progress, practice.sim.casts)
 	var base := Sim.new()
 	for s in [base,practice.sim]:
 		s.rng.seed=722
@@ -104,7 +109,7 @@ func run() -> void:
 			drive(s)
 			s.step(1./60.)
 		practice.tutorial_session.observe_landed(practice.sim.landed)
-		practice.coach.observe(practice.sim)
+		coach.observe(practice.sim)
 		var equal: bool = base.rng.state==practice.sim.rng.state
 		for prop in base.get_property_list():
 			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and prop.name!="rng":
@@ -115,7 +120,6 @@ func run() -> void:
 	check(base.result_ok and practice.sim.result=="Nila","Actual seeded catch")
 	check(Progress.new().snapshot("nila").practice_catches==1,"Actual catch persisted")
 	# Real simulation, repeated misses, successful cast, idempotency.
-	var coach = practice.coach
 	var sample := Sim.new()
 	coach.seen_casts = 0
 	for i in 2:
