@@ -7,6 +7,8 @@ const XS = [50., 100., 170., 244., 318., 437., 548., 670., 795., 932., 1032., 11
 const TOP = [490., 445., 388., 325., 267., 215., 196., 196., 216., 261., 326., 394., 381., 390.]
 const BOT = [550., 583., 627., 655., 690., 728., 734., 735., 727., 669., 609., 565., 602., 570.]
 const WIDTH = [0.5, 55., 84., 111., 124., 141., 146., 135., 111., 77., 53., 35., 19., 2.]
+const SpeciesFactory = preload("res://scripts/assets/fish_species_factory.gd")
+var lele_mesh: MeshInstance3D
 var mat: ShaderMaterial
 var mesh_instance: MeshInstance3D
 
@@ -57,6 +59,18 @@ func _ready() -> void:
 	mesh_instance.material_override=mat
 	add_child(mesh_instance)
 
+func set_species(species: String) -> void:
+	if species == "Lele" and not is_instance_valid(lele_mesh):
+		lele_mesh = SpeciesFactory.create("Lele")
+		# Gallery mesh faces +X; simulation actor faces local -Z.
+		lele_mesh.rotation.y = PI / 2.0
+		lele_mesh.scale = Vector3.ONE * .40
+		lele_mesh.position.z = .27
+		add_child(lele_mesh)
+	if is_instance_valid(lele_mesh):
+		lele_mesh.visible = species == "Lele"
+	mesh_instance.visible = species != "Lele"
+
 func pose_at(p: Vector3, forward: Vector3, time: float, strength: float, size: float) -> void:
 	position = p
 	var d := forward.normalized()
@@ -66,3 +80,8 @@ func pose_at(p: Vector3, forward: Vector3, time: float, strength: float, size: f
 	scale=Vector3.ONE*size
 	mat.set_shader_parameter("swim_time",time)
 	mat.set_shader_parameter("swim_strength",strength)
+
+	if is_instance_valid(lele_mesh) and lele_mesh.visible:
+		var skin := lele_mesh.material_override as ShaderMaterial
+		skin.set_shader_parameter("phase",time*TAU*1.05)
+		skin.set_shader_parameter("amplitude",clampf(strength*.10,.008,.16))
