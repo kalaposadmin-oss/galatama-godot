@@ -113,7 +113,7 @@ func _draw() -> void:
 		elif lesson.id == "nila":
 			detail = "%d/6 materi · %d tangkapan" % [entry.missions.size(), int(entry.practice_catches)]
 		else:
-			detail = "Latihan ukur kedalaman · prototipe" if lesson.id == "lele" else "Materi lengkap sedang disiapkan."
+			detail = "Ukur kedalaman · %d/5 tantangan" % int(entry.challenge_catches) if lesson.id == "lele" else "Materi lengkap sedang disiapkan."
 		text_at(detail, pos+Vector2(20,366), 15, MUTED)
 		var enabled: bool = not locked and lesson.id in ["nila", "lele"] and progress.load_error == OK
 		var button := button_rect(i)
@@ -127,9 +127,8 @@ func _draw() -> void:
 			continue
 		panel(button, GOLD if enabled else Color("#294437"), GOLD if enabled else Color("#4a6355"), 11)
 		var label := "TERKUNCI" if locked else ("BELUM TERSEDIA" if not enabled else ("ULANG PANDUAN" if entry.completed else "LANJUT BELAJAR" if entry.started else "MULAI BELAJAR"))
-		if enabled and lesson.id == "lele": label = "LATIHAN KEDALAMAN"
 		center(label, button, 20, Color("#163126") if enabled else MUTED)
-	text_at("Nila: panduan langsung, latihan terbimbing, lalu tantangan lima ikan.", Vector2(42,664), 15, MUTED)
+	text_at("Nila & Lele: panduan langsung, latihan terbimbing, lalu tantangan lima ikan.", Vector2(42,664), 15, MUTED)
 	if not message.is_empty(): text_at(message, Vector2(42,695), 15, GOLD, true)
 
 func activate(index: int) -> void:
