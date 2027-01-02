@@ -55,9 +55,9 @@ training.gd menyimpan cache indeks tabung berdasarkan jumlah titik dan sisi, ser
 ### Setelan proyek yang perlu dipertahankan
 - Godot 4.8, Web dengan renderer Compatibility / GL Compatibility.
 - Resolusi desain 1280×720; stretch canvas_items dengan aspect expand.
-- Web HP memakai scaling 3D adaptif, tanpa mengubah ukuran/layout HUD.
+- Web HP memakai scaling 3D 0,55 tetap, tanpa mengubah ukuran/layout HUD.
 - Viewport inset 240×135 pada HP, 320×180 di desktop; MSAA off.
-- Simulasi physics tetap 60 tick/detik. Penurunan frekuensi hanya untuk refresh visual pada perangkat HP.
+- Simulasi physics tetap 60 tick/detik. Refresh geometri visual dibatasi 30 Hz pada HP dan 60 Hz desktop.
 - Fullscreen HP muncul sebelum permainan dimulai, lalu tombol disembunyikan setelah fullscreen aktif; pengguna dapat mengakses kontrol jeda di dalam permainan.
 
 ### Verifikasi
@@ -86,3 +86,12 @@ Perubahan hanya menambah umpan balik getar dan satu kontrol GETAR dalam panel je
 
 ### Verifikasi
 Project diimpor dan scene dibuka memakai Godot 4.8 headless tanpa error parser. Getar fisik perlu dicoba pada HP Android/browser nyata karena headless tidak memiliki motor haptic; dukungan Browser Vibration API bervariasi menurut browser dan perangkat.
+
+## Catatan perbaikan frame pacing dan fullscreen — 2 Januari 2027
+
+- Dynamic mesh joran, guide, senar, dan leader memakai ulang resource `ArrayMesh`; permukaan geometri diperbarui di resource yang sama, bukan membuat resource mesh baru setiap visual update.
+- Simulasi dan input tetap 60 Hz. Update geometri dibatasi 60 Hz desktop dan 30 Hz mobile pada semua fase, termasuk kedutan dan gigitan. Pergantian fase tetap langsung memicu refresh visual.
+- HP memakai resolusi internal 3D tetap 0,55. Pengaturan tetap ini menghindari pergantian skala 0,55/0,70 yang dapat membuat frame pacing berubah saat browser mengukur FPS.
+- Web preview memakai runtime Godot yang disalin dari build galeri, jadi tombol fullscreen dipasang eksplisit ke HTML preview selain preset ekspor. Tombol tetap terlihat jika browser menolak Fullscreen API; ia menghilang setelah fullscreen terkonfirmasi dan kembali saat fullscreen ditutup.
+- Tes `check_visual_pacing.gd` memeriksa resource mesh tetap sama dan cadence visual pada fase bite/taste/fight. Tes ini tidak mengukur FPS atau GPU perangkat fisik.
+- Hasil HP harus diverifikasi lagi lewat preview. Pengujian lokal headless hanya membuktikan perilaku cadence dan resource, bukan kelancaran GPU browser.

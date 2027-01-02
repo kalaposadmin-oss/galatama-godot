@@ -11,9 +11,7 @@ var zoom_refresh_timer := 0.0
 var visual_elapsed := 0.0
 var mobile_web := false
 var warmup_active := false
-var quality_elapsed := 0.0
-var quality_frames := 0
-var visual_hz := 30.0
+var visual_hz := 60.0
 var last_visual_phase := ""
 var curve_indices: Dictionary = {}
 var curve_circle: Dictionary = {}
@@ -120,7 +118,10 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		mobile_web = mobile_web or bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches"))
 	if mobile_web:
-		get_viewport().scaling_3d_scale = 0.7
+		# Keep mobile render cost stable; the adaptive 0.55/0.70 switching made
+		# frame pacing oscillate after the browser warmed up.
+		visual_hz = 30.0
+		get_viewport().scaling_3d_scale = 0.55
 	build_world()
 	build_tackle()
 	build_zoom()
@@ -334,7 +335,7 @@ func tube_circle(sides: int) -> PackedVector2Array:
 		curve_circle[sides]=circle
 	return curve_circle[sides]
 
-func curve_mesh(points: Array[Vector3], first: float, last: float, sides: int=6) -> ArrayMesh:
+func curve_mesh(mesh: ArrayMesh, points: Array[Vector3], first: float, last: float, sides: int=6) -> void:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	verts.resize(points.size()*sides)
@@ -366,9 +367,10 @@ func curve_mesh(points: Array[Vector3], first: float, last: float, sides: int=6)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = tube_indices(points.size(),sides)
-	var mesh := ArrayMesh.new()
+	# Keep the same render resource and replace only its geometry. Recreating an
+	# ArrayMesh every frame caused avoidable WebGL allocation and cleanup spikes.
+	mesh.clear_surfaces()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
 
 func bez(a: Vector3,b: Vector3,c: Vector3,x: float) -> Vector3:
 	return a.lerp(b,x).lerp(b.lerp(c,x),x)
@@ -404,7 +406,7 @@ func update_visuals(dt: float) -> void:
 	var rod_segments := 12 if mobile_web else 19
 	for i in range(rod_segments+1):
 		pts.append(bez(a,mid,b,float(i)/rod_segments))
-	rod.mesh=curve_mesh(pts,0.023,0.0034,6 if mobile_web else 8)
+	curve_mesh(rod.mesh as ArrayMesh,pts,0.023,0.0034,6 if mobile_web else 8)
 	var handle_dir: Vector3=(mid-a).normalized()
 	handle.position=a
 	if handle_dir.length_squared()>0.1:
@@ -424,7 +426,7 @@ func update_visuals(dt: float) -> void:
 	for guide in rings:
 		guide_points.append(guide.position)
 	guide_points.append(b)
-	rod_feed.mesh=curve_mesh(guide_points,0.0017,0.0017,4)
+	curve_mesh(rod_feed.mesh as ArrayMesh,guide_points,0.0017,0.0017,4)
 	bobber.position=sim.bob
 	bobber.rotation=Vector3(sim.float_tilt.x,0,sim.float_tilt.y)
 	bait.position=sim.hook
@@ -433,8 +435,8 @@ func update_visuals(dt: float) -> void:
 	if sim.phase=="casting":
 		slack+=.08+.18*sim.power*exp(-sim.elapsed*1.8)
 	var air_points:=line_curve(b,sim.bob,slack,14 if mobile_web else 26)
-	line.mesh=curve_mesh(air_points,0.0024,0.0027,4)
-	leader.mesh=curve_mesh(line_curve(sim.bob,sim.hook,slack*0.32,6 if mobile_web else 10,true),0.0018,0.0018,4)
+	curve_mesh(line.mesh as ArrayMesh,air_points,0.0024,0.0027,4)
+	curve_mesh(leader.mesh as ArrayMesh,line_curve(sim.bob,sim.hook,slack*0.32,6 if mobile_web else 10,true),0.0018,0.0018,4)
 	fish_obj.visible=sim.fish_visible
 	if sim.fish_visible:
 		var dir:=sim.fish_heading
@@ -571,26 +573,15 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	if warmup_active or paused or book_open:
 		return
-	# Keep visual mesh generation to one pass per rendered frame; the simulation
-	# remains at 60 Hz and can catch up without rebuilding meshes repeatedly.
-	if mobile_web:
-		quality_elapsed += dt
-		quality_frames += 1
-		if quality_elapsed >= 3.0:
-			var fps := quality_frames / quality_elapsed
-			if fps < 27.0:
-				visual_hz = 20.0
-				get_viewport().scaling_3d_scale = 0.55
-			elif fps > 42.0:
-				visual_hz = 30.0
-				get_viewport().scaling_3d_scale = 0.7
-			quality_elapsed = 0.0
-			quality_frames = 0
+	# Physics and touch input remain at 60 Hz. Limit dynamic mesh uploads to the
+	# stable visual cadence (60 desktop / 30 mobile), including bite/taste phases.
+	# A phase transition still renders immediately so cues never wait for a tick.
 	visual_elapsed += dt
-	if mobile_web and sim.phase not in ["bite","taste"] and visual_elapsed < 1.0/visual_hz and sim.phase == last_visual_phase:
+	if visual_elapsed < 1.0/visual_hz and sim.phase == last_visual_phase:
 		return
-	update_visuals(visual_elapsed)
-	visual_elapsed = 0.0
+	var frame_dt := visual_elapsed
+	visual_elapsed = fmod(visual_elapsed,1.0/visual_hz)
+	update_visuals(frame_dt)
 
 func aim_at(pixel: Vector2) -> void:
 	var origin:=camera.project_ray_origin(pixel)
@@ -619,8 +610,6 @@ func toggle_pause() -> void:
 		hud.queue_redraw()
 		return
 	paused=not paused
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("document.getElementById('galatama-full')?.style.setProperty('display','" + ("block" if paused else "none") + "')")
 	clear_input()
 	hud.queue_redraw()
 

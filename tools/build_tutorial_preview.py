@@ -13,6 +13,37 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# This preview reuses the known single-thread Godot Web runtime shell, so it
+# must carry the mobile entry control itself instead of relying on the source
+# project's export preset being present in that shell.
+FULLSCREEN_SHELL = r'''<style>
+#galatama-full{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:10000;border:1px solid #b4c7ad;border-radius:10px;background:#163d31;color:#fff;padding:11px 18px;font:700 15px system-ui,sans-serif;letter-spacing:.02em;touch-action:manipulation;box-shadow:0 2px 12px #0008}
+#galatama-rotate{position:fixed;inset:0;z-index:9999;background:#102820;color:#fff;display:none;place-items:center;text-align:center;font:700 18px system-ui,sans-serif;pointer-events:none;padding:24px}
+@media (orientation:portrait) and (pointer:coarse){#galatama-rotate{display:grid}}
+</style><script>
+(function(){
+function install(){
+ if(!window.matchMedia||!matchMedia('(pointer: coarse)').matches)return;
+ if(document.getElementById('galatama-full'))return;
+ const b=document.createElement('button');b.id='galatama-full';b.type='button';b.textContent='MASUK FULLSCREEN';
+ const p=document.createElement('div');p.id='galatama-rotate';p.textContent='GALATAMA — putar HP ke posisi landscape';
+ document.body.append(b,p);
+ const sync=()=>{const active=!!document.fullscreenElement;b.style.display=active?'none':'block';b.textContent='MASUK FULLSCREEN';};
+ b.addEventListener('click',async()=>{
+  b.disabled=true;
+  try{
+   await document.documentElement.requestFullscreen();
+   try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
+  }catch(e){b.textContent='COBA FULLSCREEN LAGI';b.style.display='block'}
+  finally{b.disabled=false;sync()}
+ });
+ document.addEventListener('fullscreenchange',sync);
+ sync();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+})();
+</script>'''
+
 
 def build(dest: Path, runtime: Path):
     version = subprocess.check_output(['godot', '--version'], text=True).strip()
@@ -48,7 +79,7 @@ def build(dest: Path, runtime: Path):
                 raise RuntimeError('Godot build failed')
     # The source tests are not enough: run actual navigation/checkpoints from
     # the binary exported resources, not from the editor project directory.
-    for test in ('check_tutorial_foundation.gd', 'check_tutorial_route.gd', 'check_tutorial_web_storage.gd', 'check_guided_lesson.gd', 'check_nila_challenge.gd'):
+    for test in ('check_tutorial_foundation.gd', 'check_tutorial_route.gd', 'check_tutorial_web_storage.gd', 'check_guided_lesson.gd', 'check_nila_challenge.gd', 'check_visual_pacing.gd'):
         with tempfile.TemporaryDirectory(prefix='galatama-pack-test-') as tmp:
             env = dict(os.environ, XDG_DATA_HOME=str(Path(tmp) / 'data'))
             r = subprocess.run(['godot','--headless','--main-pack',str(dest/'index.pck'),
@@ -68,9 +99,14 @@ def build(dest: Path, runtime: Path):
         raise RuntimeError('Unexpected runtime')
     # Preserve the gallery's bounded loader but enable persistent browser user data.
     html = html.replace('Galeri Ikan','Sekolah Memancing').replace('Galeri belum siap','Sekolah belum siap')
+    if '</head>' not in html:
+        raise RuntimeError('Godot Web runtime has no closing head tag')
+    html = html.replace('</head>', FULLSCREEN_SHELL + '</head>', 1)
     html = re.sub(r'"index.pck":\d+', f'"index.pck":{(dest/"index.pck").stat().st_size}', html)
     html = re.sub(r'GODOT_CONFIG\.persistentPaths\s*=\s*\[\];','',html)
     if 'galleryLoadingDeadline]).then' not in html: raise RuntimeError('Missing bounded loader')
+    if 'MASUK FULLSCREEN' not in html or 'document.fullscreenElement' not in html:
+        raise RuntimeError('Missing robust mobile fullscreen control')
     (dest/'index.html').write_text(html)
     # Keep notices accessible even on static hosts.
     for name in ('INTER_OFL.txt','MONTSERRAT_OFL.txt'):
