@@ -1,183 +1,264 @@
-extends Control
+extends "res://ui/tutorial/nila_intro.gd"
+## Uses the Nila master introduction, including its mentor, 3D camera,
+## typography, buttons and common layout transform. Depth rules remain in Depth.
 const Depth = preload("res://systems/fishing/pond_depth.gd")
-const Pond = preload("res://ui/tutorial/master_pond.gd")
-var targets := [Vector2(0, 2), Vector2(-3, 7), Vector2(2, 12)]
+const FishActor = preload("res://scripts/assets/fish_species_actor.gd")
+const LELE_TOPICS := [
+	["Kenalan dengan Lele", "Halo, aku Bima. Kamu sudah bisa mancing nila. Sekarang kita belajar mencari dasar kolam, karena lele sering mencari makanan di dekat dasar."],
+	["Kenali ikan", "Lele punya sungut untuk mencari makanan. Umpan yang terlalu jauh dari dasar bisa kurang menarik. Kita ukur dulu, bukan asal lempar."],
+	["Rangkaian pancing", "Stopper menentukan jarak kambangan ke kail. Geser stopper menjauh dari kail untuk memperpanjang setelan. Pemberat ukur dipasang sementara di kail."],
+	["Baca kambangan", "Dengan pemberat ukur yang cukup berat, kambangan tenggelam jika setelan pendek. Jika terlalu panjang, kambangan rebah atau senar kendur. Cari posisi tegak."],
+	["Coba ukur sendiri", "Geser stopper atau tekan +/−, lalu tekan UKUR. Amati hasilnya. Sesuaikan sampai kambangan tegak. Coba tiga titik kolam."]
+]
+const CHART := Rect2(526,101,722,497)
+const TRACK := Rect2(585,623,464,44)
+const MINUS := Rect2(526,612,48,62)
+const PLUS := Rect2(1060,612,48,62)
+const PROBE := Rect2(1120,612,128,62)
+var targets := [Vector2(0,2),Vector2(-3,7),Vector2(2,12)]
 var target_index := 0
 var rig_length := 1.0
 var measured := false
-var feedback: Label
-var diagram: Control
-var slider: HSlider
-var next_button: Button
-var stage := 0
-var title: Label
-var measure: Button
-var illustration: TextureRect
-var demo_index := 0
-var value_label: Label
+var dragging := false
+var touch_index := -1
+var mouse_dragging := false
+var demo_case := 0
+var demo_time := 0.0
 
-func _ready() -> void:
-	add_child(Pond.new())
-	var panel := PanelContainer.new()
-	add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var skin := StyleBoxFlat.new()
-	skin.bg_color = Color(0.035,0.09,0.08,0.86)
-	skin.corner_radius_top_left = 16
-	skin.corner_radius_top_right = 16
-	skin.corner_radius_bottom_left = 16
-	skin.corner_radius_bottom_right = 16
-	panel.add_theme_stylebox_override("panel",skin)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
-	panel.add_child(margin)
-	var column := VBoxContainer.new()
-	margin.add_child(column)
-	title = Label.new()
-	title.text = "Sekolah Lele"
-	title.add_theme_font_size_override("font_size", 28)
-	column.add_child(title)
-	title.add_theme_color_override("font_color",Color("#fac057"))
-	column.add_theme_constant_override("separation",12)
-	feedback = Label.new()
-	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(feedback)
-	illustration = TextureRect.new()
-	illustration.texture = preload("res://assets/lele.webp")
-	illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	illustration.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(illustration)
-	diagram = Control.new()
-	diagram.custom_minimum_size = Vector2(0, 160)
-	diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(diagram)
-	diagram.draw.connect(draw_diagram)
-	slider = HSlider.new()
-	slider.min_value = 0.5
-	slider.max_value = 2.5
-	slider.step = 0.01
-	slider.value = rig_length
-	slider.custom_minimum_size.y = 44
-	value_label = Label.new()
-	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	value_label.add_theme_font_size_override("font_size",24)
-	column.add_child(value_label)
-	column.add_child(slider)
-	slider.value_changed.connect(adjust)
-	var buttons := HBoxContainer.new()
-	column.add_child(buttons)
-	measure = Button.new()
-	measure.text = "Ukur dengan pemberat"
-	measure.custom_minimum_size.y = 48
-	buttons.add_child(measure)
-	measure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	measure.pressed.connect(probe)
-	next_button = Button.new()
-	next_button.text = "Titik berikutnya"
-	buttons.add_child(next_button)
-	next_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	next_button.custom_minimum_size.y = 48
-	next_button.pressed.connect(advance)
-	var back := Button.new()
-	back.text = "Kembali"
-	buttons.add_child(back)
-	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/tutorial/school_menu.tscn"))
-	refresh()
+func select_stage(index: int) -> void:
+	index = clampi(index,0,LELE_TOPICS.size()-1)
+	if index == 0:
+		super.select_stage(0)
+		return
+	stage = index
+	if is_instance_valid(pivot):
+		pivot.free()
+	pivot = null
+	model = null
+	mentor = null
+	elapsed = 0.0
+	demo_time = 0.0
+	demo_case = 0
+	if stage < 3:
+		pivot = Node3D.new()
+		pond.camera.add_child(pivot)
+		model = Node3D.new()
+		pivot.add_child(model)
+		if stage == 1:
+			var fish := FishActor.new()
+			model.add_child(fish)
+			fish.configure("Lele")
+		else:
+			var m := Tackle.make_materials()
+			# Actual approved tackle models, enlarged as an instructional close-up.
+			Detail.create_float(model,Vector3(0,.32,0),.78,0,m.float_base,m.float_red,m.float_yellow)
+			Tackle.cylinder_between(model,Vector3(0,.96,0),Vector3(0,-.92,0),.003,.003,m.line,8)
+			Tackle.sphere(model,Vector3(0,.79,0),Vector3(.035,.06,.035),m.float_yellow,12)
+			Detail.create_sinker(model,Vector3(0,-.58,0),.85,1,m.sinker,m.metal)
+			Detail.create_hook(model,Vector3(0,-.78,0),.65,0,m.metal)
+		place_model()
+	queue_redraw()
+
+func _process(dt: float) -> void:
+	if stage < 3:
+		super._process(dt)
+	elif stage == 3:
+		demo_time += dt
+		if demo_time >= 2.4:
+			demo_time = 0.0
+			demo_case = (demo_case+1)%3
+		queue_redraw()
 
 func adjust(value: float) -> void:
-	rig_length = value
+	rig_length = clampf(snappedf(value,.01),.5,2.5)
 	measured = false
-	refresh()
+	queue_redraw()
 
 func probe() -> void:
+	if stage != 4: return
 	measured = true
-	refresh()
+	queue_redraw()
+
+func result_state() -> String:
+	return Depth.plumb_state(Depth.depth_at(targets[target_index]),rig_length)
+
+func can_advance() -> bool:
+	return stage != 4 or (measured and result_state()=="upright")
 
 func advance() -> void:
-	if stage < 3:
-		stage += 1
-		refresh()
-		return
-	if not measured or Depth.plumb_state(Depth.depth_at(targets[target_index]), rig_length) != "upright":
-		return
-	if target_index == targets.size() - 1:
-		get_tree().set_meta("lele_rig_length", rig_length)
-		get_tree().change_scene_to_file("res://scenes/tutorial/lele_practice.tscn")
-		return
-	target_index += 1
-	measured = false
-	refresh()
+	if navigating: return
+	if stage < 4:
+		select_stage(stage+1)
+	elif can_advance():
+		if target_index == targets.size()-1:
+			get_tree().set_meta("lele_rig_length",rig_length)
+			go("res://scenes/tutorial/lele_practice.tscn")
+		else:
+			target_index += 1
+			measured = false
+			queue_redraw()
 
-func refresh() -> void:
-	illustration.visible = stage == 0
-	diagram.visible = stage > 0
-	slider.visible = stage == 3
-	value_label.visible = stage == 3
-	value_label.text = "Panjang setelan stopper: %.2f m" % rig_length
-	measure.visible = stage == 3
-	if stage < 3:
-		title.text = ["1/4 · Kenali Lele", "2/4 · Rangkaian pancing", "3/4 · Demonstrasi kedalaman"][stage]
-		feedback.text = ["Kak Bima: Lele sering mencari makanan dekat dasar. Kita belajar mengukur kolam agar umpan berada di area yang sesuai.", "Kak Bima: Stopper membatasi jarak kambangan ke kail. Pemberat ukur membantu menemukan dasar; lepaskan setelah mengukur.", "Kak Bima: Jika setelan terlalu pendek, pemberat menarik kambangan tenggelam. Jika terlalu panjang, senar kendur. Cari posisi tegak."][stage]
-		next_button.disabled = false
-		next_button.text = "Lanjut" if stage < 2 else "Mulai praktik"
-		diagram.queue_redraw()
-		return
-	title.text = "4/4 · Praktik mengukur kedalaman"
-	var state := Depth.plumb_state(Depth.depth_at(targets[target_index]), rig_length)
-	var hint := "Geser stopper untuk mengubah panjang senar. Tekan Ukur dengan pemberat, lalu amati kambangan."
-	if measured:
-		match state:
-			"submerged": hint = "Kambangan tenggelam. Panjangkan setelan."
-			"slack": hint = "Senar kendur. Pendekkan setelan."
-			"upright": hint = "Kambangan tegak. Kedalaman ditemukan."
-	feedback.text = "Kak Bima · Titik %d/%d · Setelan %.2f m\n%s" % [target_index+1, targets.size(), rig_length, hint]
-	next_button.disabled = not measured or state != "upright"
-	next_button.text = "Selesai latihan ukur" if target_index == targets.size()-1 else "Titik berikutnya"
-	diagram.queue_redraw()
-
-func draw_diagram() -> void:
-	var s := diagram.size
-	var surface := s.y * .15
-	var floor_y := s.y * .88
-	var font := ThemeDB.fallback_font
-	diagram.draw_rect(Rect2(Vector2.ZERO,s),Color("#18383d"))
-	for i in range(24):
-		var y := surface + (floor_y-surface)*float(i)/24.0
-		diagram.draw_rect(Rect2(0,y,s.x,(floor_y-surface)/24.0+1),Color("#397d83").lerp(Color("#102e32"),float(i)/24.0))
-	diagram.draw_rect(Rect2(0,floor_y,s.x,s.y-floor_y),Color("#554d36"))
-	for i in range(22):
-		var x := s.x*float(i)/22.0
-		diagram.draw_circle(Vector2(x,floor_y+8+sin(float(i)*2.1)*5),7+float(i%4),Color("#77705a"))
-	diagram.draw_line(Vector2(0,surface),Vector2(s.x,surface),Color("#a8d8d4"),2)
-	if stage == 2:
-		for i in range(3):
-			var x := s.x*(float(i)+.5)/3.0
-			var py := surface + (35.0 if i==0 else 0.0)
-			draw_rig(Vector2(x,py),floor_y,i==2)
-			diagram.draw_string(font,Vector2(x-s.x/6.0,floor_y+26),["Terlalu pendek","Tepat","Terlalu panjang"][i],HORIZONTAL_ALIGNMENT_CENTER,s.x/3.0,16,Color("#fac057") if i==1 else Color.WHITE)
-		return
-	var state := Depth.plumb_state(Depth.depth_at(targets[target_index]),rig_length)
-	var p := Vector2(s.x*.43,surface)
-	if stage == 3 and measured and state == "submerged":
-		p.y += minf((floor_y-surface)*.65,(Depth.depth_at(targets[target_index])-rig_length)*(floor_y-surface)/2.2)
-	var end_y := floor_y if measured or stage == 1 else minf(floor_y,surface+(floor_y-surface)*rig_length/Depth.depth_at(targets[target_index]))
-	draw_rig(p,end_y,stage==3 and measured and state=="slack")
-	diagram.draw_string(font,Vector2(p.x+35,p.y+10),"Kambangan",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.WHITE)
-	diagram.draw_string(font,Vector2(p.x+35,p.y+38),"Stopper",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("#fac057"))
-	diagram.draw_string(font,Vector2(p.x+35,end_y-24),"Pemberat ukur",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
-	diagram.draw_string(font,Vector2(p.x+35,end_y-5),"Kail",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
-
-func draw_rig(p: Vector2, end_y: float, slack: bool) -> void:
-	var end := Vector2(p.x,end_y-6)
-	if slack:
-		diagram.draw_polyline(PackedVector2Array([p,Vector2(p.x+25,end_y-35),end]),Color("#d8e6df"),2)
-		diagram.draw_rect(Rect2(p-Vector2(18,4),Vector2(36,8)),Color("#fac057"))
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO,size),Color(.02,.055,.04,.17))
+	draw_set_transform(origin(),0,Vector2.ONE*scale_factor())
+	panel(Rect2(20,101,486,587),Color(.025,.064,.051,.94))
+	button(BACK,"KEMBALI")
+	label("SEKOLAH MEMANCING  /  LELE",Vector2(32,139),14,GOLD,true)
+	label("Kak Bima",Vector2(32,193),34,WHITE,true)
+	label("Pengenalan  ·  %d dari %d" % [stage+1,LELE_TOPICS.size()],Vector2(32,224),17,MUTED)
+	label(LELE_TOPICS[stage][0],Vector2(32,284),29,WHITE,true)
+	wrapped(LELE_TOPICS[stage][1],Vector2(32,327),440,22)
+	if stage==4:
+		var hint := "Target: ukur titik %d dari %d." % [target_index+1,targets.size()]
+		if measured:
+			match result_state():
+				"submerged": hint = "Tenggelam. Panjangkan setelan."
+				"slack": hint = "Senar kendur. Pendekkan setelan."
+				"upright": hint = "Tepat! Kedalaman sudah ditemukan."
+		wrapped(hint,Vector2(32,510),440,19,GOLD)
 	else:
-		diagram.draw_line(p,end,Color("#d8e6df"),2)
-		diagram.draw_line(p-Vector2(0,20),p+Vector2(0,20),Color("#fac057"),7)
-		diagram.draw_line(p-Vector2(0,20),p-Vector2(0,7),Color("#e76542"),7)
-	diagram.draw_circle(p+Vector2(0,25),4,Color("#e7a849"))
-	diagram.draw_circle(end-Vector2(0,12),7,Color("#a6a9a3"))
-	diagram.draw_arc(end,6,0,PI*1.5,12,Color("#e1e4df"),2)
+		label("Teknik kedalaman · kelas Lele",Vector2(32,509),15,GOLD)
+	if stage>0: button(PREV,"SEBELUM")
+	var next_label := "LANJUT"
+	if stage==3: next_label = "COBA SENDIRI"
+	if stage==4: next_label = "MULAI MANCING" if target_index==targets.size()-1 else "TITIK BERIKUTNYA"
+	if can_advance(): button(NEXT,next_label,true)
+	else:
+		panel(NEXT,Color("#294437"),Color("#426452"))
+		label("UKUR HINGGA TEPAT",NEXT.position+Vector2(39,39),18,MUTED,true)
+	panel(Rect2(526,26,722,52),Color(.035,.08,.067,.82))
+	label(("Model 3D  ·  "+LELE_TOPICS[stage][0]) if stage<3 else "Simulasi penampang kolam",Vector2(544,59),18,WHITE,true)
+	if stage==2:
+		panel(Rect2(1000,248,235,188),Color(.035,.08,.067,.88))
+		for i in 4:
+			label(["Stopper","Kambangan","Pemberat ukur","Kail"][i],Vector2(1018,278+i*43),18,GOLD if i==0 else WHITE,true)
+	if stage>=3: draw_depth()
+
+func wrapped(value: String, at: Vector2, width: float, px: int, ink: Color=MUTED) -> void:
+	var row := ""
+	var y := at.y
+	for word in value.split(" "):
+		var candidate := row+(" " if not row.is_empty() else "")+word
+		if FONT.get_string_size(candidate,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width and not row.is_empty():
+			label(row,Vector2(at.x,y),px,ink)
+			y+=px+10
+			row=word
+		else: row=candidate
+	label(row,Vector2(at.x,y),px,ink)
+
+func draw_depth() -> void:
+	panel(CHART,Color(.035,.08,.067,.96))
+	var water := CHART.grow(-16)
+	water.position.y += 62
+	water.size.y -= 110
+	var surface := water.position.y+42
+	var bottom := water.end.y-39
+	label("Permukaan air",Vector2(water.position.x,surface-10),15,MUTED)
+	# A lightweight instructional cross-section; not a second gameplay scene.
+	for i in 24:
+		var y := surface+(bottom-surface)*i/24.0
+		draw_rect(Rect2(water.position.x,y,water.size.x,(bottom-surface)/24.0+1),Color("#39756d").lerp(Color("#112e2a"),float(i)/24))
+	draw_rect(Rect2(water.position.x,bottom,water.size.x,35),Color("#544e37"))
+	for i in 34:
+		var x := water.position.x+(i+.5)*water.size.x/34.
+		draw_circle(Vector2(x,bottom+8+sin(float(i)*2.1)*4),4+float(i%5),Color("#746b50"))
+	draw_line(Vector2(water.position.x,surface),Vector2(water.end.x,surface),Color("#9bc7bb"),2,true)
+	label("Dasar kolam",Vector2(water.position.x+8,bottom+26),15,WHITE)
+	if stage==3:
+		label("Tiga kemungkinan hasil pengukuran",Vector2(water.position.x,CHART.position.y+44),21,WHITE,true)
+		for i in 3:
+			var x := water.position.x+water.size.x*(i+.5)/3.0
+			var len := [1.05,1.6,2.1][i] as float
+			var state := Depth.plumb_state(1.6,len)
+			var emphasis := i==demo_case
+			draw_rig(x,surface,bottom,1.6,len,state,emphasis)
+			label(["Terlalu pendek","Tepat","Terlalu panjang"][i],Vector2(x-83,bottom+64),17,GOLD if emphasis else MUTED,true)
+		return
+	var depth := Depth.depth_at(targets[target_index])
+	label("Titik %d/3   ·   Setelan %.2f m" % [target_index+1,rig_length],Vector2(water.position.x,CHART.position.y+44),21,WHITE,true)
+	draw_rig(water.get_center().x,surface,bottom,depth,rig_length,result_state() if measured else "preview",true)
+	label("Pemberat ukur",Vector2(water.get_center().x+38,(bottom-14) if measured else minf(bottom-14,surface+rig_length*(bottom-surface)/depth-14)),15,WHITE)
+	label("Geser stopper",Vector2(TRACK.position.x,TRACK.position.y-12),15,GOLD,true)
+	draw_line(Vector2(TRACK.position.x,TRACK.get_center().y),Vector2(TRACK.end.x,TRACK.get_center().y),Color("#4d695b"),8,true)
+	var knob := Vector2(TRACK.position.x+TRACK.size.x*(rig_length-.5)/2.,TRACK.get_center().y)
+	draw_line(Vector2(TRACK.position.x,knob.y),knob,GOLD,8,true)
+	draw_circle(knob,15,GOLD,true)
+	button(MINUS,"−")
+	button(PLUS,"+")
+	button(PROBE,"UKUR",true)
+
+func draw_rig(x: float, surface: float, bottom: float, depth: float, length: float, state: String, emphasis: bool) -> void:
+	var meters := (bottom-surface)/depth
+	var float_y := surface
+	var weight_y := bottom-6.0
+	if state=="submerged": float_y += maxf(0,depth-length)*meters
+	elif state=="preview": weight_y = minf(bottom-6,surface+length*meters-6)
+	var p := Vector2(x,float_y)
+	var w := Vector2(x,weight_y)
+	var tint := WHITE if emphasis else MUTED
+	if state=="slack":
+		draw_polyline(PackedVector2Array([p,p+Vector2(26,44),w+Vector2(18,-24),w]),tint,2,true)
+		draw_line(p-Vector2(17,0),p+Vector2(17,0),GOLD,7,true)
+		draw_line(p-Vector2(17,0),p-Vector2(7,0),Color("#e76846"),7,true)
+	else:
+		draw_line(p,w,tint,2,true)
+		draw_line(p-Vector2(0,23),p+Vector2(0,17),Color("#ece0a3"),8,true)
+		draw_line(p-Vector2(0,23),p-Vector2(0,7),Color("#e76846"),7,true)
+		draw_circle(p-Vector2(0,28),4,GOLD,true)
+	draw_circle(w-Vector2(0,10),7,Color("#acb4aa"),true)
+	draw_arc(w,5,0,PI*1.5,16,tint,2,true)
+
+func track_position(p: Vector2) -> void:
+	adjust(.5+2.*clampf((p.x-TRACK.position.x)/TRACK.size.x,0,1))
+
+func press_at(p: Vector2) -> void:
+	if BACK.has_point(p): go("res://scenes/tutorial/school_menu.tscn")
+	elif PREV.has_point(p) and stage>0: select_stage(stage-1)
+	elif NEXT.has_point(p): advance()
+	elif stage==4:
+		if MINUS.has_point(p): adjust(rig_length-.05)
+		elif PLUS.has_point(p): adjust(rig_length+.05)
+		elif PROBE.has_point(p): probe()
+
+func _gui_input(event: InputEvent) -> void:
+	var p: Vector2
+	if event is InputEventScreenTouch:
+		p = (event.position-origin())/scale_factor()
+		if event.pressed:
+			if stage==4 and TRACK.has_point(p) and not dragging:
+				dragging=true
+				touch_index=event.index
+				track_position(p)
+			elif not dragging: press_at(p)
+		elif touch_index==event.index:
+			dragging=false
+			touch_index=-1
+	elif event is InputEventScreenDrag:
+		if dragging and event.index==touch_index: track_position((event.position-origin())/scale_factor())
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		p=(event.position-origin())/scale_factor()
+		if event.pressed:
+			if stage==4 and TRACK.has_point(p):
+				mouse_dragging=true
+				track_position(p)
+			else: press_at(p)
+		else: mouse_dragging=false
+	elif event is InputEventMouseMotion and mouse_dragging:
+		track_position((event.position-origin())/scale_factor())
+	else: return
+	accept_event()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo: return
+	if event.keycode==KEY_ESCAPE: go("res://scenes/tutorial/school_menu.tscn")
+	elif event.keycode==KEY_ENTER: advance()
+	elif stage==4:
+		match event.keycode:
+			KEY_LEFT: adjust(rig_length-.05)
+			KEY_RIGHT: adjust(rig_length+.05)
+			KEY_SPACE: probe()
+			_: return
+	else:
+		if event.keycode==KEY_RIGHT or event.keycode==KEY_SPACE: advance()
+		elif event.keycode==KEY_LEFT and stage>0: select_stage(stage-1)
+	get_viewport().set_input_as_handled()
