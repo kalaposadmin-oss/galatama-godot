@@ -177,6 +177,27 @@ Setelah lima misi pembelajaran, pemain mengikuti praktik akhir: mendaratkan lima
 - Variasi profil, berat, dan perilaku ikan tetap memakai FishingSim yang ada.
 - Tidak ada manipulasi peluang sambaran atau tingkat kesulitan untuk mencapai target.
 
+### 6.1 Variasi perilaku tantangan nila
+
+Implementasi tantangan menyediakan sepuluh pola perilaku berbasis data. Setiap karakter nila memiliki bobot pemilihan sendiri; pemilihan memakai RNG simulasi agar bisa diuji ulang dengan seed. Dua pola terakhir tidak dipilih lagi secara berurutan. Ini berlaku untuk mode tantangan sekolah, sementara latihan bebas tetap menggunakan pola lama.
+
+| Pola | Ciri yang terlihat | Respons simulasi |
+|---|---|---|
+| Kedutan beruntun | Beberapa sentuhan dengan jeda tidak rata | Tarikan ringan sampai menetap |
+| Kedutan lalu jeda | Dua tanda berjauhan | Ada waktu tenang sebelum sambaran |
+| Tipuan lalu kembali | Satu sentuhan kecil, umpan belum dibawa | Siklus cicip palsu sebelum ikan kembali |
+| Kambangan terangkat lalu turun | Kambangan naik pada tanda kecil | Angkat singkat, lalu tarikan menetap |
+| Tarikan turun perlahan | Satu tanda yang berkembang pelan | Tarikan lebih dalam dan lambat |
+| Kambangan bergeser | Tanda bergerak ke samping | Gerak dan arah tarik lebih menyamping |
+| Sentuhan cepat | Satu tanda ringkas yang jelas | Sambaran bergerak lebih cepat |
+| Tarikan dalam | Tanda tunggal yang lebih kuat | Tarikan lebih dalam; profil berat tetap menentukan kekuatan fight |
+| Dua kedutan lalu lari | Dua sentuhan cepat | Awal fight cenderung menyamping |
+| Diam lalu menyambar | Tanda datang mendekati akhir fase cicip | Angkat pendek sebelum tarikan menetap |
+
+Pola mengatur urutan dan amplitudo kedutan, gerak naik/geser kambangan, kedalaman serta kecepatan gerak sambaran, dan pilihan gerak awal yang tersedia pada profil ikan. Berat, tenaga fight, stamina, rentang jendela sentak dan aturan senar tetap di profil ikan/simulasi. Pola hanya memilih gerak yang sudah ada pada daftar gerak karakter ikan.
+
+Pola merupakan variasi yang bisa dipelajari, bukan gerakan tanpa petunjuk. Satu pola tidak boleh membuat sentakan valid jadi tidak adil atau mengubah peluang hooking di luar aturan `FishingSim`.
+
 Lima ekor adalah target tantangan, bukan syarat untuk mengulang tutorial. Jika pemain keluar sebelum selesai, progres tantangan sebaiknya dapat dilanjutkan.
 
 ## 7. Evaluasi akhir

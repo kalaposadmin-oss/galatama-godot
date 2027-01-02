@@ -20,7 +20,10 @@ func simulate(index: int, seed_value: int, careless: bool = false) -> Dictionary
 	s.challenge_profile = Encounters.slot(index)
 	s.set_aim(Vector3(-1.5,0,-7))
 	s.cast(s.ideal_power())
-	var result := {"caught":false,"weight":s.fish_weight,"name":s.profile.name,"power":s.fish_power,"window":s.bite_time,"nips":s.taste_centers.size(),"taste_rounds":0,"first_move":"","max_tension":0.0,"wear":0.0,"reason":"","duration":0.0}
+	var expected_opening := String(s.challenge_profile.first_move)
+	var pattern_opening := String(s.challenge_pattern.get("opening",""))
+	if not pattern_opening.is_empty() and s.profile.moves.has(pattern_opening): expected_opening = pattern_opening
+	var result := {"caught":false,"weight":s.fish_weight,"name":s.profile.name,"power":s.fish_power,"window":s.bite_time,"nips":s.taste_centers.size(),"pattern_id":String(s.challenge_pattern.get("id","")),"expected_opening":expected_opening,"moves":s.profile.moves,"taste_rounds":0,"first_move":"","max_tension":0.0,"wear":0.0,"reason":"","duration":0.0}
 	var previous := ""
 	if careless: s.drag_setting = 2
 	for i in 12000:
@@ -48,13 +51,47 @@ func run() -> void:
 	var successes: Array[int] = [0,0,0,0,0]
 	var heavy_failures := 0
 	var easy_failures := 0
+	check(Encounters.PATTERNS.size()==10,"Ten Nila behavior patterns are defined")
+	var pattern_rng := RandomNumberGenerator.new()
+	pattern_rng.seed = 62841
+	var recent_patterns: Array[String] = []
+	var selected_patterns: Dictionary = {}
+	for turn in 300:
+		var pattern: Dictionary = Encounters.choose_pattern(turn%5,pattern_rng,recent_patterns)
+		check(not recent_patterns.has(String(pattern.id)),"Challenge avoids either of the two recent patterns")
+		selected_patterns[String(pattern.id)] = true
+		recent_patterns.append(String(pattern.id))
+		if recent_patterns.size()>2: recent_patterns.pop_front()
+	check(selected_patterns.size()==10,"Weighted selection can reach every pattern")
+	for pattern in Encounters.PATTERNS:
+		check(pattern.centers.size()==pattern.strengths.size(),"Each nibble has a matching authored intensity")
+		check(pattern.affinity.size()==5 and pattern.affinity.min()>0.0,"Every Nila has a weighted path to each pattern")
+	var sequence_sim := Sim.new()
+	sequence_sim.rng.seed = 18302
+	sequence_sim.challenge_profile = Encounters.slot(0)
+	var actual_history: Array[String] = []
+	for cast_index in 8:
+		sequence_sim.reset()
+		sequence_sim.cast(sequence_sim.ideal_power())
+		var actual_id := String(sequence_sim.challenge_pattern.id)
+		check(not actual_history.has(actual_id),"FishingSim does not repeat either recent pattern")
+		actual_history.append(actual_id)
+		if actual_history.size()>2: actual_history.pop_front()
+	var free_sim := Sim.new()
+	free_sim.rng.seed = 5101
+	free_sim.cast(free_sim.ideal_power())
+	check(free_sim.challenge_pattern.is_empty() and free_sim.taste_centers.size()==int(free_sim.profile.nips),"Free practice keeps its original bite rhythm")
 	for index in 5:
 		for seed_value in [722,723,724,725,726,727,728,729,730,731]:
 			var r := simulate(index,seed_value)
 			var slot := Encounters.slot(index)
 			check(r.name==slot.name and r.weight>=slot.weight.x and r.weight<=slot.weight.y,"Actual encounter weight/name slot "+str(index))
-			check(r.window>=slot.window.x and r.window<=slot.window.y and r.nips==slot.nips,"Actual timing and nibble count")
-			check(r.first_move==slot.first_move,"Actual first fight mode")
+			check(r.window>=slot.window.x and r.window<=slot.window.y,"Fish-specific strike window remains intact")
+			var chosen_pattern: Dictionary = {}
+			for pattern in Encounters.PATTERNS:
+				if String(pattern.id)==r.pattern_id: chosen_pattern=pattern; break
+			check(not chosen_pattern.is_empty() and r.nips==chosen_pattern.centers.size(),"Encounter uses one of ten authored nibble rhythms")
+			check(r.first_move==r.expected_opening and r.moves.has(r.first_move),"Pattern opening respects this fish's move set")
 			if index in [1,4]: check(r.taste_rounds>=2,"Cautious fish has actual false taste cycle")
 			if r.caught: successes[index] += 1
 			if seed_value==722:

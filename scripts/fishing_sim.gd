@@ -2,6 +2,7 @@ class_name FishingSim
 extends RefCounted
 
 const Profiles = preload("res://scripts/fish_profiles.gd")
+const NilaChallengePatterns = preload("res://resources/tutorial/nila_challenge_profiles.gd")
 const LEADER := 0.65
 const GRAVITY := 9.81
 const BASE := Vector3(0.23, 1.00, 0.63)
@@ -89,6 +90,8 @@ var log: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 # Optional, set only by the ordered school challenge. Empty keeps the original RNG path.
 var challenge_profile: Dictionary = {}
+var challenge_pattern: Dictionary = {}
+var challenge_pattern_history: Array[String] = []
 var false_taste_cycles := 0
 
 func _init() -> void:
@@ -188,14 +191,20 @@ func pick_profile() -> void:
 		profile = Profiles.DATA[profile_id].duplicate(true)
 		for key in ["name","taste","nips","power","endurance","run","rest","moves"]:
 			profile[key] = challenge_profile[key]
+		challenge_pattern = NilaChallengePatterns.choose_pattern(
+			int(challenge_profile.get("slot_index",0)), rng, challenge_pattern_history)
+		challenge_pattern_history.append(String(challenge_pattern.id))
+		while challenge_pattern_history.size() > 2:
+			challenge_pattern_history.pop_front()
 		var bounds: Vector2 = challenge_profile.weight
 		fish_weight = snappedf(rng.randf_range(bounds.x,bounds.y),.01)
 		weight_force = sqrt(fish_weight / .85)
 		fish_power = float(profile.power) * rng.randf_range(.94,1.06) * lerpf(1.0,weight_force,.72)
-		false_taste_cycles = int(challenge_profile.false_cycles)
+		false_taste_cycles = maxi(int(challenge_profile.false_cycles),int(challenge_pattern.false_cycles))
 		move_bag.clear()
 		final_surge = false
 		return
+	challenge_pattern.clear()
 	if bag.is_empty():
 		bag.assign([0,1,2,3])
 	profile_id = bag.pop_at(rng.randi_range(0,bag.size()-1))
@@ -231,8 +240,12 @@ func cast(strength: float) -> void:
 	wait_time = rng.randf_range(1.6,5.0) + spot_delay + maxf(0.0, power - ideal_power() - .08) * 5.0
 	taste_time = rng.randf_range(profile.taste[0],profile.taste[1])
 	taste_centers.clear()
-	for i in range(int(profile.nips)):
-		taste_centers.append(taste_time*(float(i)+rng.randf_range(.22,.68))/float(profile.nips))
+	if not challenge_pattern.is_empty():
+		for center in challenge_pattern.centers:
+			taste_centers.append(taste_time * float(center) * rng.randf_range(.94,1.06))
+	else:
+		for i in range(int(profile.nips)):
+			taste_centers.append(taste_time*(float(i)+rng.randf_range(.22,.68))/float(profile.nips))
 	var windows := [Vector2(1.35,2.15), Vector2(1.9,2.8), Vector2(1.1,1.8), Vector2(.85,1.45)]
 	var window: Vector2 = windows[profile_id] if challenge_profile.is_empty() else challenge_profile.window
 	bite_time = rng.randf_range(window.x,window.y)
@@ -275,7 +288,13 @@ func strike() -> void:
 		set_phase("fight")
 		update_rod(.05)
 		line_length = rod_tip.distance_to(fish) + .025
-		begin_move(("side" if profile_id==2 else ("dive" if profile_id==1 else "run")) if challenge_profile.is_empty() else String(challenge_profile.first_move))
+		var opening := "side" if profile_id==2 else ("dive" if profile_id==1 else "run")
+		if not challenge_profile.is_empty():
+			opening = String(challenge_profile.first_move)
+			var pattern_opening := String(challenge_pattern.get("opening",""))
+			if not pattern_opening.is_empty() and profile.moves.has(pattern_opening):
+				opening = pattern_opening
+		begin_move(opening)
 	elif phase in ["wait","taste","approach","settle"]:
 		fail("Terlalu awal. Ikan belum membawa umpan.","Bedakan sentakan pendek dan tarikan menetap.")
 
@@ -400,10 +419,18 @@ func update_bite(dt: float) -> void:
 			down = .135+.12*p
 			speed = .46
 	if not challenge_profile.is_empty():
-		down *= float(challenge_profile.dip)
+		down *= float(challenge_profile.dip) * float(challenge_pattern.get("bite_depth",1.0))
+		speed *= float(challenge_pattern.get("bite_speed",1.0))
 	var pull_dir := Vector3(bite_side*(1.0 if profile_id==2 else .46),0,-.63).normalized()
+	if not challenge_pattern.is_empty():
+		pull_dir = Vector3(bite_side*float(challenge_pattern.get("side_pull",.46)),0,-.63).normalized()
 	bite_target = bite_origin + pull_dir * (0.09 + speed*minf(elapsed,2.2))
-	bob = Vector3(bite_target.x,water_y(bite_target)-down*force,bite_target.z)
+	var lift := 0.0
+	if not challenge_pattern.is_empty():
+		var lift_time := float(challenge_pattern.get("bite_lift_time",0.0))
+		if lift_time > 0.0:
+			lift = float(challenge_pattern.get("bite_lift",0.0)) * (1.0-smoothstep(0.0,lift_time,elapsed))
+	bob = Vector3(bite_target.x,water_y(bite_target)-down*force+lift,bite_target.z)
 	hook = bob-Vector3.UP*LEADER+pull_dir*.08
 	float_tilt = Vector2(-pull_dir.z*.24*force,-pull_dir.x*.64*force)
 	tension = lerpf(tension,.75 + force*1.75,minf(dt*18,1.0))
@@ -416,6 +443,7 @@ func update_wait(dt: float) -> void:
 	water_drift += current * dt
 	water_drift = water_drift.limit_length(.74)
 	var dip := 0.0
+	var lift := 0.0
 	var drift := water_drift+Vector3(.018*sin(clock*.9),0,.024*cos(clock*.75))
 	if phase=="settle":
 		dip=(.045+.065*power)*cos(elapsed*21.0)*exp(-elapsed*4.2)
@@ -432,8 +460,15 @@ func update_wait(dt: float) -> void:
 	elif phase=="taste":
 		for i in range(taste_centers.size()):
 			var nip := exp(-pow((elapsed-taste_centers[i])/.085,2))
-			dip += nip*minf(.065,.026+.012*i) * (1.0 if challenge_profile.is_empty() else float(challenge_profile.nip_scale))
-			drift.x += bite_side*nip*.045
+			var strength := 1.0
+			if not challenge_pattern.is_empty() and i < challenge_pattern.strengths.size():
+				strength = float(challenge_pattern.strengths[i])
+			dip += nip*minf(.065,.026+.012*i) * (1.0 if challenge_profile.is_empty() else float(challenge_profile.nip_scale)) * strength
+			if challenge_pattern.is_empty():
+				drift.x += bite_side*nip*.045
+			else:
+				drift.x += bite_side*nip*float(challenge_pattern.get("slide",.045))
+				lift += nip*float(challenge_pattern.get("lift",0.0))
 		tension=lerpf(tension,dip*13,minf(dt*21,1.0))
 		move_fish(hook+Vector3(.05,-.02,-.04),.30,dt)
 		if elapsed>=taste_time:
@@ -447,9 +482,9 @@ func update_wait(dt: float) -> void:
 				update_bite(dt)
 				return
 	bob=Vector3(target_landing.x+drift.x,0,target_landing.z+drift.z)
-	bob.y=water_y(bob)-dip
+	bob.y=water_y(bob)-dip+lift
 	hook=bob-Vector3.UP*LEADER+current*1.9
-	float_tilt=Vector2(-dip*1.2,-(drift.x-water_drift.x)*1.4)
+	float_tilt=Vector2(-dip*1.2+lift*.8,-(drift.x-water_drift.x)*1.4)
 	if phase!="taste":
 		tension=move_toward(tension,0,dt*2.9)
 	line_length=rod_tip.distance_to(bob)+bob.distance_to(hook)+.42*(1-clampf(tension/2,0,1))
