@@ -439,6 +439,7 @@ func update_visuals(dt: float) -> void:
 	curve_mesh(leader.mesh as ArrayMesh,line_curve(sim.bob,sim.hook,slack*0.32,6 if mobile_web else 10,true),0.0018,0.0018,4)
 	fish_obj.visible=sim.fish_visible
 	if sim.fish_visible:
+		fish_obj.set_species("Lele" if sim.lele_slot >= 0 else "Nila")
 		var dir:=sim.fish_heading
 		var swim: float = (.24+sim.effort*.92) if sim.phase=="fight" else (.31*(1.0-smoothstep(.70,2.35,sim.elapsed))+.06 if sim.phase=="landing" else .06)
 		fish_obj.pose_at(sim.fish,dir,sim.clock,swim,0.86+sim.fish_weight*0.32)
